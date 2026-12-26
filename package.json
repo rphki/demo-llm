@@ -1,0 +1,26 @@
+{
+  "name": "demo-llm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/licenses.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@lenml/tokenizer-qwen3": "3.7.2",
+    "@playwright/test": "1.63.0",
+    "@preact/preset-vite": "2.10.6",
+    "prettier": "3.10.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Zeigt, was ein Sprachmodell wirklich bekommt und wie daraus eine Antwort wird. Das Modell läuft in deinem Browser." />
+    <meta name="theme-color" content="#1c1c1e" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <title>%APP_NAME%</title>
+    <script>
+      if (localStorage.getItem('light') === '1') document.documentElement.classList.add('light');
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>Diese Seite braucht JavaScript.</noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

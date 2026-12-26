@@ -1,0 +1,100 @@
+// Stichwortsuche ohne Modell: Wörter auf einen groben Stamm kürzen und vergleichen.
+const STOP = new Set(
+  `aber alle als also am an auch auf aus bei beim bin bis bist bitte da damit dann das dass dein deine dem den denn der des die dies diese dieser dieses dir doch du durch ein eine einem einen einer eines er es etwas euer eure fasse für gab geht gewesen gib gibt habe haben hat hatte hattest hier ich ihm ihn ihr ihre im in ins ist ja kann kannst kein keine können mach macht mal man mehr mein meine mich mir mit möchte muss nach nenne nicht noch nun nur ob oder sag sage sagen schon sehr sein seine sich sie sind so soll sollen über um und uns unser unsere unserem unseren unserer unter viel viele vom von vor wann war waren warum was weil welche welcher welches wem wen wenn wer werden wie wieso wieviel wir wird wo wurde wurden zeig zeige zu zum zur zwischen darf dürfen steht stehen liegt liegen finde find finden erklär erkläre erzähl erzähle`.split(
+    ' ',
+  ),
+);
+
+export const splitWords = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Suchwörter in der Schreibweise der Frage, ohne Füllwörter und Doppelte. */
+export function keywords(text) {
+  const seen = new Set();
+  return (text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => {
+    const l = w.toLowerCase();
+    if (STOP.has(l) || seen.has(l) || (l.length < 2 && !/\d/.test(l))) return false;
+    seen.add(l);
+    return true;
+  });
+}
+
+/** Bei kurzen Anschlussfragen kommen die Wörter der vorigen Frage dazu. */
+export function queryFor(question, previousQuestion = '') {
+  const own = keywords(question);
+  if (own.length >= 2 || !previousQuestion) return own.join(' ');
+  const lower = own.map((w) => w.toLowerCase());
+  return [...own, ...keywords(previousQuestion).filter((w) => !lower.includes(w.toLowerCase()))].join(' ');
+}
+
+const fold = (w) => w.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
+
+export function stem(word) {
+  const w = fold(word.toLowerCase());
+  for (const end of ['ern', 'en', 'er', 'es', 'em', 'e', 'n', 's']) if (w.endsWith(end) && w.length - end.length >= 4) return w.slice(0, -end.length);
+  return w;
+}
+
+/** Findet auch Zusammensetzungen: „Urlaub“ trifft „Urlaubstage“. */
+const matches = (term, word) => word === term || (term.length >= 4 && word.startsWith(term)) || (term.length >= 5 && word.includes(term));
+
+const MAX_CHUNK = 700;
+
+/** Teilt einen Text an Überschriften und Absätzen in Abschnitte. */
+export function chunk(text) {
+  const out = [];
+  let heading = '';
+  let current = '';
+  const flush = () => {
+    if (current.trim()) out.push((heading && !current.startsWith(heading) ? `${heading}\n` : '') + current.trim());
+    current = '';
+  };
+  for (const block of text.replace(/\r/g, '').split(/\n(?=#{1,6} )|\n\s*\n/)) {
+    const h = block.match(/^#{1,6} .*/);
+    if (h) {
+      flush();
+      heading = h[0];
+      // Eine Überschrift ohne eigenen Text gehört zum nächsten Absatz.
+      if (block.trim() === heading) continue;
+    }
+    for (const piece of block.length > MAX_CHUNK ? hardSplit(block) : [block]) {
+      if (current && current.length + piece.length > MAX_CHUNK) flush();
+      current += (current ? '\n\n' : '') + piece;
+    }
+  }
+  flush();
+  return out;
+}
+
+function hardSplit(text) {
+  const pieces = [];
+  let rest = text;
+  while (rest.length > MAX_CHUNK) {
+    const window = rest.slice(0, MAX_CHUNK);
+    const cut = Math.max(window.lastIndexOf('\n'), window.lastIndexOf('. ') + 1, window.lastIndexOf(' '));
+    const at = cut > MAX_CHUNK / 3 ? cut : MAX_CHUNK;
+    pieces.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
+}
+
+/**
+ * Durchsucht Dateien und liefert die besten Abschnitte.
+ * @param {{name: string, text: string}[]} files
+ */
+export function searchFiles(files, query, limit = 3) {
+  const terms = [...new Set(keywords(query).map(stem))];
+  if (!terms.length) return [];
+  const chunks = files.flatMap((f) => chunk(f.text).map((text) => ({ title: f.name, text, words: new Set(splitWords(text).map(stem)) })));
+  const found = terms.map((t) => chunks.map((c) => [...c.words].some((w) => matches(t, w))));
+  // Seltene Wörter zählen mehr als Wörter, die überall vorkommen.
+  const weight = found.map((f) => Math.log(1 + chunks.length / (1 + f.filter(Boolean).length)));
+  const scored = chunks.map((c, i) => ({ c, score: terms.reduce((s, _, t) => s + (found[t][i] ? weight[t] : 0), 0) })).filter((x) => x.score > 0);
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0]?.score ?? 0;
+  return scored
+    .filter((x) => x.score >= best / 2)
+    .slice(0, limit)
+    .map(({ c }) => ({ kind: 'docs', title: c.title, text: c.text }));
+}

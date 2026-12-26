@@ -1,0 +1,16 @@
+Demo LLM
+Copyright 2026 Raphael Kirchner
+
+The source code is licensed under the Apache License 2.0 (see LICENSE).
+
+The application icon (public/icon.svg and the Logo component in src/ui/bits.jsx) is
+excluded from that license: Copyright 2026 Raphael Kirchner. All rights reserved.
+Forks and redistributed builds must use their own icon.
+
+The photo src/ui/raphael-kirchner.webp is excluded from that license as well:
+Copyright 2026 Johanna Soll. All rights reserved. Forks and redistributed builds
+must remove it.
+
+The build writes the licenses of all bundled components to dist/licenses.txt.
+The language model is not part of this repository. The browser downloads it from
+Hugging Face (Qwen3 1.7B, Apache License 2.0, converted by the MLC community).
