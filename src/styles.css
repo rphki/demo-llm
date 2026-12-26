@@ -92,6 +92,7 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .switches { gap: 0 10px; }
 .levels { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; font-size: 14px; }
 .levels .segments button { min-height: 32px; padding: 0 11px; }
+.levels .segments [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .levels button:disabled { opacity: .6; }
 .with-help { display: flex; align-items: center; }
 .help { position: relative; }
