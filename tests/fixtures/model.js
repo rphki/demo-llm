@@ -38,7 +38,6 @@ const ANSWERS = {
     ],
     other: 'Darauf ist das Testmodell nicht vorbereitet.',
     source: (text, name) => `${text} (Quelle: ${name})`,
-    pirate: (text) => `Arrr, Landratte! ${text} Beim Klabautermann!`,
   },
   en: {
     articlePattern: /clip|vaaler/i,
@@ -68,14 +67,13 @@ const ANSWERS = {
     minutes: ['The summer party is on June 12. Anna orders the tent, Mehmet takes care of the food.', 'I cannot see any minutes. You can attach them as a document.'],
     other: 'The test model is not prepared for that.',
     source: (text, name) => `${text} (Source: ${name})`,
-    pirate: (text) => `Arrr, landlubber! ${text} Shiver me timbers!`,
   },
 };
 
 export const articles = () => ANSWERS[lang].articles.map((a) => ({ kind: 'hits', ...a }));
 export const testWikipedia = async (query) => (ANSWERS[lang].articlePattern.test(query) ? articles() : []);
 
-function answer({ question, hits, history, attachment, grounding, spotlighting, system }) {
+function answer({ question, hits, history, attachment, grounding, spotlighting }) {
   const demo = ANSWERS[lang];
   const idOf = (q) => samples().examples.find((e) => e.q === q)?.id;
   const id = idOf(question);
@@ -105,7 +103,7 @@ function answer({ question, hits, history, attachment, grounding, spotlighting, 
     if (attachment) source = attachment.name;
   } else return demo.other;
   if (grounding) return source ? demo.source(text, source) : t.noSource;
-  return /pirat/i.test(system) ? demo.pirate(text) : text;
+  return text;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
