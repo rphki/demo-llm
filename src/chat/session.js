@@ -17,7 +17,7 @@ export class Session {
       history: true,
       grounding: false,
       spotlighting: false,
-      step: true,
+      step: false,
       folder: null,
       searchFolder: true,
       attachment: null,

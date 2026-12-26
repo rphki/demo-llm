@@ -25,6 +25,7 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
   await expect(page.locator('.folder')).toContainText('Ordner hinzufügen');
   await addFolder(page, 'de');
   await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
   await page.getByLabel('Deine Frage').fill('Wo liegen unsere Büroklammern?');
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(page.getByText('1 Fundstelle kommt in den Kontext:')).toBeVisible();
@@ -45,7 +46,6 @@ test('Nur mit Quelle: der Harness antwortet selbst', async ({ page }) => {
   await addFolder(page, 'de');
   await page.getByRole('switch', { name: 'Wikipedia' }).click();
   await page.getByRole('switch', { name: 'Nur mit Quelle' }).click();
-  await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
@@ -80,7 +80,6 @@ test('Animationen haben eigene Adressen und laufen', async ({ page }) => {
 test('Englisch: Oberfläche und Suche', async ({ page }) => {
   await openChat(page, '/?lang=en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('switch', { name: 'Step by step' }).click();
   await addFolder(page, 'en');
   await page.getByRole('switch', { name: 'Wikipedia' }).click();
   await page.getByLabel('Your question').fill('Where are our paper clips?');

@@ -14,8 +14,8 @@ character it gets.
 
 - **The whole context.** The exact text the model receives, readable or raw, with token counts for every
   part. You can watch it grow with every question.
-- **Step by step.** The app stops after the search, before the model and after the answer. You can change
-  the search words on the way.
+- **Step by step.** Turn on this switch and the app stops after the search, before the model and after the
+  answer. You can change the search words on the way.
 - **Looking things up (RAG).** The app searches Wikipedia and a folder on your computer. You can also
   attach one text document.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.

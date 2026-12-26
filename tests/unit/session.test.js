@@ -12,7 +12,6 @@ function start(over = {}) {
   const model = createTestModel({ delay: 0 });
   vi.spyOn(model, 'generate');
   const session = new Session({ model, searchWikipedia: testWikipedia, ...over });
-  session.change({ step: false });
   const ask = async (example, more) => {
     prepare(session, example);
     if (more) session.change(more);
@@ -80,7 +79,7 @@ describe('Session', () => {
     expect(session.state).toMatchObject({ draft: EXAMPLES[2].q, messages: [], run: null, error: 'Gerät verloren' });
   });
   it('startet leer, ohne Ordner und Dokument', () => {
-    expect(start().session.state).toMatchObject({ folder: null, attachment: null, draft: '' });
+    expect(start().session.state).toMatchObject({ folder: null, attachment: null, draft: '', step: false });
   });
   it('wechselt mit der Sprache den fertigen System-Prompt, aber nichts Eigenes', () => {
     const { session } = start();
