@@ -40,6 +40,8 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
 
 test('Nur mit Quelle: der Harness antwortet selbst', async ({ page }) => {
   await openChat(page);
+  await addFolder(page, 'de');
+  await page.getByRole('switch', { name: 'Wikipedia' }).click();
   await page.getByRole('switch', { name: 'Nur mit Quelle' }).click();
   await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');

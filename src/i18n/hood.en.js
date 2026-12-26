@@ -30,7 +30,7 @@ export default {
     goesIn: 'The whole text goes in',
     append: 'Add at the end',
     computes: 'computing …',
-    next: 'Next token, example values',
+    next: 'Next token',
     chosen: 'Picked',
   },
   harness: {
