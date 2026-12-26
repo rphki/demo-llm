@@ -97,7 +97,7 @@ export function Hood({ tab, onTab, paused }) {
         <p class="copyright">
           Copyright 2026 Raphael Kirchner
           <a href={t.licenseUrl} target="_blank" rel="noopener license" title={t.licenseTitle}>
-            <img src={badge} alt="CC BY-SA 4.0" width="88" height="31" />
+            <img src={badge} alt="CC BY-SA 4.0" width="80" height="15" />
           </a>
         </p>
       </div>

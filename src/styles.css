@@ -187,7 +187,7 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .hood-title h2 { font-size: 24px; letter-spacing: -.02em; }
 .caption { padding: 12px 18px; border-radius: 12px; background: var(--panel); font-size: 18px; line-height: 1.4; }
 
-.copyright { display: flex; align-items: center; gap: 12px; padding-top: 10px; font-size: 13px; color: var(--muted); }
+.copyright { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 10px; font-size: 13px; color: var(--muted); }
 .copyright a, .copyright img { display: block; }
 .stage { position: relative; transform-origin: 0 0; }
 .node { position: absolute; padding: 14px 18px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; transition: border-color .3s; }
