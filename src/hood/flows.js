@@ -5,8 +5,9 @@
 //
 // rows: Zeilen, die im Harness liegen können, mit ihrer Farbe
 // Ein Schritt:
-//   active   leuchtende Station, dort passiert gerade etwas
-//   arrow    laufender Pfeil von einer Station zur nächsten, etwa uh oder mr,
+//   Erst läuft der Pfeil, dann passiert etwas in der Station. Es soll immer nur eine Sache passieren.
+//   active   Station, in der etwas passiert
+//   arrow    Pfeil von einer Station zur nächsten, etwa uh oder mr,
 //            dazu su und vu: aus den Ablagen für System-Prompt und Verlauf nach oben
 //   rows     sichtbare Zeilen, je ein Buchstabe aus "rows" des Ablaufs
 //   writes   'result' oder 'model': wo "says" aus den Texten Wort für Wort erscheint
@@ -16,7 +17,6 @@
 //   hit      Fundstelle im Kasten markieren, items = so viele Einträge des Werkzeugs zeigen
 //   badge    Schild im Harness: 'without' rot, 'with' grün, stop = der Harness bricht ab
 //   shelf    Ablage im Harness hervorheben: sys oder hist, saved = die Runde liegt jetzt auch im Verlauf
-//   long     länger stehen lassen
 export const FLOWS = {
   harness: {
     rows: { s: 'sys', v: 'hist', q: 'quest' },
@@ -26,7 +26,7 @@ export const FLOWS = {
       { active: 'h', arrow: 'vu', rows: 'svq', shelf: 'hist' },
       { active: 'm', arrow: 'hm', rows: 'svq' },
       { active: 'm', arrow: 'mr', rows: 'svq', writes: 'result' },
-      { active: 'h', arrow: 'rh', rows: '', shelf: 'hist', saved: true, done: true },
+      { active: 'h', arrow: 'rh', rows: 'svq', shelf: 'hist', saved: true, done: true },
     ],
   },
   rag: {
@@ -37,9 +37,9 @@ export const FLOWS = {
       { active: 'd', arrow: 'hd', rows: 'q' },
       { active: 'd', rows: 'q', search: true },
       { active: 'h', arrow: 'dh', rows: 'fq', hit: true },
-      { active: 'm', arrow: 'hm', rows: 'fq', hit: true },
-      { active: 'm', arrow: 'mr', rows: 'fq', hit: true, writes: 'result' },
-      { active: 'r', rows: 'fq', hit: true, done: true },
+      { active: 'm', arrow: 'hm', rows: 'fq' },
+      { active: 'm', arrow: 'mr', rows: 'fq', writes: 'result' },
+      { active: 'r', rows: 'fq', done: true },
     ],
   },
   tools: {
@@ -69,6 +69,7 @@ export const FLOWS = {
       { active: 'm', arrow: 'mr', rows: 'q', badge: 'without', writes: 'result', bad: true },
       { active: 'h', rows: 'q', badge: 'with', stop: true },
       { active: 'r', arrow: 'hr', rows: 'q', badge: 'with', writes: 'result' },
+      { active: 'h', rows: 'fq', badge: 'with' },
       { active: 'h', rows: 'gfq', badge: 'with' },
     ],
   },
@@ -79,13 +80,13 @@ export const FLOWS = {
       { active: 'h', arrow: 'uh', rows: 'q' },
       { active: 'd', arrow: 'hd', rows: 'q', search: true },
       { active: 'h', arrow: 'dh', rows: 'fq', hit: true },
-      { active: 'm', arrow: 'hm', rows: 'fq', hit: true, badge: 'without' },
-      { active: 'm', arrow: 'mr', rows: 'fq', hit: true, badge: 'without', writes: 'result', bad: true },
-      { active: 'h', rows: 'Fq', hit: true, badge: 'with' },
-      { active: 'h', rows: 'gFq', hit: true, badge: 'with' },
-      { active: 'm', arrow: 'hm', rows: 'gFq', hit: true, badge: 'with' },
-      { active: 'm', arrow: 'mr', rows: 'gFq', hit: true, badge: 'with', writes: 'result' },
-      { active: 'r', rows: 'gFq', hit: true, badge: 'with', done: true, long: true },
+      { active: 'm', arrow: 'hm', rows: 'fq', badge: 'without' },
+      { active: 'm', arrow: 'mr', rows: 'fq', badge: 'without', writes: 'result', bad: true },
+      { active: 'h', rows: 'Fq', badge: 'with' },
+      { active: 'h', rows: 'gFq', badge: 'with' },
+      { active: 'm', arrow: 'hm', rows: 'gFq', badge: 'with' },
+      { active: 'm', arrow: 'mr', rows: 'gFq', badge: 'with', writes: 'result' },
+      { active: 'r', rows: 'gFq', badge: 'with', done: true },
     ],
   },
 };

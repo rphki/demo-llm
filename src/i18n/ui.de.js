@@ -200,6 +200,7 @@ export default {
   model: 'Modell',
   harness: 'Harness',
   contextNow: 'So sieht der Kontext gerade aus',
+  excerpt: 'Nur ein Ausschnitt, der Kontext enthält noch mehr',
   noSourceBadge: 'Keine Quelle, keine Antwort',
   shelves: 'Liegt im Harness bereit',
   shelfSystem: 'die Anweisungen',

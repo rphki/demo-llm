@@ -190,18 +190,25 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .copyright { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 10px; font-size: 13px; color: var(--muted); }
 .copyright a, .copyright img { display: block; }
 .stage { position: relative; transform-origin: 0 0; }
-.node { position: absolute; padding: 14px 18px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; transition: border-color .3s; }
-.node.on { border-color: var(--cta); animation: glow 1.6s ease-in-out infinite alternate; }
+.node { position: absolute; padding: 14px 18px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; transition: border-color .4s, opacity .4s; }
+/* Leuchten: ruhig, solange in der Station etwas passiert, sonst sanft pulsierend. */
+.lit::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; box-shadow: 0 0 14px 1px color-mix(in srgb, var(--glow) 32%, transparent); pointer-events: none; }
+.pulse::after { animation: breathe 1.7s ease-in-out infinite alternate; }
+.away { opacity: .4; }
+.node.lit { --glow: var(--cta); border-color: var(--cta); }
+.row.lit, .shelf.lit { --glow: var(--kind); }
+.row.lit::after, .shelf.lit::after { inset: 0; box-shadow: 0 0 0 2px var(--kind), 0 0 12px 1px color-mix(in srgb, var(--kind) 35%, transparent); }
 .node.centered { align-items: center; justify-content: center; text-align: center; }
 .node.harness-box { flex-direction: row; align-items: baseline; justify-content: space-between; }
 .node.tape-box { padding: 10px 19px; }
 .node.probs { gap: 14px; }
 .node.source-box, .node.result-box { padding: 9px 14px; gap: 6px; font-size: 16px; }
 .node-name { font-size: 20px; }
-.arrow { position: absolute; z-index: 3; color: var(--line); }
-.arrow.on { color: var(--cta); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--cta) 30%, transparent)); }
+.arrow { position: absolute; z-index: 3; color: var(--line); opacity: .6; transition: color .3s; }
+.arrow.on { opacity: 1; color: var(--cta); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--cta) 30%, transparent)); }
 .arrow .march { opacity: 0; }
-.arrow.on .march { opacity: .95; animation: march .45s linear infinite; }
+.arrow.on.still .march { opacity: 0; }
+.arrow.on:not(.still) .march { opacity: .95; animation: march .45s linear infinite; }
 /* Das Modell rechnet: kleine Quadrate in Blautönen, die flackern. */
 .sparks { flex: none; display: inline-grid; }
 .sparks i { border-radius: 22%; opacity: .28; }
@@ -227,7 +234,6 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .badge { padding: 3px 10px; border-radius: 8px; font-size: 14px; font-weight: 700; color: #1c1c1e; background: var(--guard); }
 .badge.bad { background: var(--bad); }
 .shelf { position: absolute; top: 354px; width: 210px; height: 96px; padding: 14px 16px; border-radius: 12px; background: var(--field); box-shadow: inset 6px 0 0 var(--kind); display: flex; flex-direction: column; }
-.shelf.on { box-shadow: inset 6px 0 0 var(--kind), 0 0 0 3px var(--kind), 0 0 14px 1px color-mix(in srgb, var(--kind) 28%, transparent); }
 .shelves { position: absolute; left: 322px; top: 328px; }
 .box-items { display: flex; gap: 8px; }
 .item { padding: 3px 8px; border-radius: 6px; font-size: 13px; background: var(--field); }
@@ -238,14 +244,14 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .says.speaking { font-weight: 700; }
 .says.bad { color: var(--bad); }
 .row { position: absolute; z-index: 2; left: 320px; width: 440px; height: 48px; padding: 0 14px 0 18px; border-radius: 10px; background: var(--field); box-shadow: inset 7px 0 0 var(--kind); display: flex; align-items: center; gap: 10px; transition: top .7s, opacity .4s; }
-.row.fresh { z-index: 5; box-shadow: inset 7px 0 0 var(--kind), 0 0 0 3px var(--kind), 0 0 14px 1px color-mix(in srgb, var(--kind) 28%, transparent); transition: none; }
+.more { position: absolute; left: 324px; top: 48px; color: var(--muted); font-size: 13px; letter-spacing: 3px; transition: opacity .4s; }
 .row strong { flex: none; width: 118px; font-weight: 600; }
 .row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Jede Bewegung gibt es doppelt (a und b). Der Wechsel startet sie bei jedem Schritt neu. */
 @keyframes show-a { from { opacity: 0; } to { opacity: 1; } }
 @keyframes show-b { from { opacity: 0; } to { opacity: 1; } }
-@keyframes glow { from { box-shadow: 0 0 8px 0 color-mix(in srgb, var(--cta) 18%, transparent); } to { box-shadow: 0 0 20px 3px color-mix(in srgb, var(--cta) 32%, transparent); } }
+@keyframes breathe { from { opacity: .35; } to { opacity: 1; } }
 @keyframes spark { 0%, 100% { opacity: .12; } 40% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.15); } 60% { opacity: .55; } }
 @keyframes march { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
 @keyframes scan { 0%, 60%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 3px var(--cta); } }
