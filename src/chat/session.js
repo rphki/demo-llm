@@ -1,5 +1,5 @@
 // Der Harness: nimmt die Frage, sucht, baut den Kontext, fragt das Modell. Ohne Oberfläche, damit er sich testen lässt.
-import { buildContext, estimateTokens, fitContext, toPrompt } from '../engine/context.js';
+import { buildContext, estimateTokens, fitContext, sourcesOf, toPrompt } from '../engine/context.js';
 import { queryFor, searchFiles } from '../engine/search.js';
 import { num, setLang, t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
@@ -215,6 +215,7 @@ export class Session {
     const answer = {
       role: 'assistant',
       text: result.text || t.emptyAnswer,
+      sources: sourcesOf(run.parts),
       meta: t.tokenMeta(num(tokensIn), num(result.tokensOut ?? estimateTokens(result.text))) + cut,
     };
     const messages = [...run.before, { role: 'user', text: run.question }, answer];

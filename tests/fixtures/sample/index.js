@@ -53,5 +53,4 @@ const SAMPLES = {
 export const samples = () => SAMPLES[lang];
 
 /** Stellt eine Frage samt Schaltern, Ordner und Dokument ein. */
-export const prepare = (session, { q, set, attach }) =>
-  session.change({ draft: q, folder: samples().folder, ...set, ...(attach && { attachment: samples().document }) });
+export const prepare = (session, { q, set, attach }) => session.change({ draft: q, folder: samples().folder, ...set, ...(attach && { attachment: samples().document }) });

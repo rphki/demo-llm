@@ -34,6 +34,8 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
   await expect(page.locator('pre')).toContainText('<|im_start|>user');
   await next(page, 'An das Modell schicken');
   await expect(page.locator('.message.assistant').last()).toContainText('zweiten Fach');
+  const [document] = await Promise.all([page.waitForEvent('popup'), page.locator('.message').getByRole('button', { name: 'material.md' }).click()]);
+  await expect(document.locator('body')).toContainText('Büroklammern');
   await next(page, 'Fertig');
   await expect(page.getByRole('button', { name: /^Anfrage 1: / })).toHaveAttribute('aria-pressed', 'true');
 });

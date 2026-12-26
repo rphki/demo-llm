@@ -1,5 +1,6 @@
 import { CONTEXT_SIZE } from '../config.js';
 import { num, t } from '../i18n/index.js';
+import { SourceLink } from '../ui/SourceLink.jsx';
 import { ICONS, Icon, Spinner, Sparks } from '../ui/bits.jsx';
 
 const total = (parts) => parts.reduce((n, p) => n + p.tokens, 0);
@@ -141,18 +142,12 @@ function StepBar({ session }) {
   );
 }
 
-const Block = ({ kind, title, text, tokens, href, isNew }) => (
+const Block = ({ kind, title, text, tokens, href, document, isNew }) => (
   <div class="block" style={color(kind)}>
     <div class="block-head">
       <span aria-hidden="true" class="dot" />
       <strong>
-        {href ? (
-          <a href={href} target="_blank" rel="noopener">
-            {title}
-          </a>
-        ) : (
-          title
-        )}
+        {href || document ? <SourceLink source={{ href, document }}>{title}</SourceLink> : title}
       </strong>
       {isNew && <span class="new">{t.isNew}</span>}
       {tokens !== undefined && <span class="muted push">{t.tokens(num(tokens))}</span>}

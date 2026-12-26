@@ -178,6 +178,8 @@ export default {
   tokenMeta: (tokensIn, tokensOut) => `${tokensIn} Tokens hinein, ${tokensOut} heraus`,
   cut: 'abgeschnitten',
   stopped: 'angehalten',
+  sources: 'Quellen im Kontext:',
+  openSource: 'Quelle in neuem Tab öffnen',
   emptyAnswer: '(leere Antwort)',
   wikipediaDown: 'Wikipedia ist gerade nicht erreichbar.',
   folderDown: 'Der Ordner lässt sich gerade nicht lesen.',

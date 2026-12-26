@@ -10,7 +10,7 @@ function show(node) {
   const href = node.props.href ? ` ${node.props.href}` : '';
   return `<${node.type}${href}>${show(node.props.children)}</${node.type}>`;
 }
-const html = (text) => show(markdown(text));
+const html = (text, sources) => show(markdown(text, sources));
 
 describe('Markdown', () => {
   it('zeigt Absätze, Fettes und Code', () => {
@@ -33,5 +33,14 @@ describe('Markdown', () => {
   it('verlinkt nur Webadressen', () => {
     expect(html('[a](https://example.org)')).toBe('<p><a https://example.org>a</a></p>');
     expect(html('[a](javascript:alert(1))')).toBe('<p>[a](javascript:alert(1))</p>');
+  });
+  it('macht aus genannten Quellen Links', () => {
+    const sources = [
+      { name: 'Büroklammer', href: 'https://de.wikipedia.org/wiki/B' },
+      { name: 'mein_text_neu.md', document: 'Hallo' },
+    ];
+    expect(html('Um 1890 (Quelle: [Büroklammer]).', sources)).toBe('<p>Um 1890 (Quelle: <a https://de.wikipedia.org/wiki/B>Büroklammer</a>).</p>');
+    expect(html('**Quelle:** [Wikipedia: Büroklammer]', sources)).toContain('<a https://de.wikipedia.org/wiki/B>');
+    expect(html('Siehe [mein_text_neu.md] und [1].', sources)).toBe('<p>Siehe <button>mein_text_neu.md</button> und [1].</p>');
   });
 });

@@ -1,22 +1,33 @@
 // Zeigt die Antworten des Modells formatiert an. marked zerlegt nur den Text, die Elemente baut Preact.
 // So bleibt HTML aus der Antwort sichtbarer Text, und Bilder werden nie geladen.
 import { Lexer } from 'marked';
+import { SourceLink } from './SourceLink.jsx';
 
 const TAGS = { paragraph: 'p', blockquote: 'blockquote', strong: 'strong', em: 'em', del: 'del' };
 const isWebLink = (href) => /^https?:\/\//i.test(href);
 
-function Cells({ tag: Tag, cells }) {
-  return (
-    <tr>
-      {cells.map((c, i) => (
-        <Tag key={i} style={c.align ? { textAlign: c.align } : undefined}>
-          {c.tokens.map(element)}
-        </Tag>
-      ))}
-    </tr>
-  );
+const plain = (name) => name.replace(/^wikipedia:\s*|,\s*wikipedia$/i, '').trim().toLowerCase();
+
+/** Macht aus „[Name]“ einen Link, wenn eine Quelle im Kontext so heißt. */
+function cite(text, sources) {
+  return text.split(/(\[[^[\]]+\])/).map((piece, i) => {
+    const source = i % 2 ? sources.find((s) => plain(s.name) === plain(piece.slice(1, -1))) : null;
+    return source ? (
+      <SourceLink key={i} source={source}>
+        {source.name}
+      </SourceLink>
+    ) : (
+      piece
+    );
+  });
 }
 
+export function markdown(text, sources = []) {
+  const cell = (Tag) => (c, i) => (
+    <Tag key={i} style={c.align ? { textAlign: c.align } : undefined}>
+      {c.tokens.map(element)}
+    </Tag>
+  );
 function element(token, key) {
   const children = () => token.tokens.map(element);
   switch (token.type) {
@@ -57,11 +68,11 @@ function element(token, key) {
         <div key={key} class="table">
           <table>
             <thead>
-              <Cells tag="th" cells={token.header} />
+              <tr>{token.header.map(cell('th'))}</tr>
             </thead>
             <tbody>
               {token.rows.map((row, i) => (
-                <Cells key={i} tag="td" cells={row} />
+                <tr key={i}>{row.map(cell('td'))}</tr>
               ))}
             </tbody>
           </table>
@@ -81,11 +92,12 @@ function element(token, key) {
     default: {
       const Tag = TAGS[token.type];
       if (Tag) return <Tag key={key}>{children()}</Tag>;
-      return token.tokens ? children() : token.text;
+      return token.tokens ? children() : cite(token.text, sources);
     }
   }
 }
 
-export const markdown = (text) => new Lexer({ gfm: true, breaks: true }).lex(text).map(element);
+  return new Lexer({ gfm: true, breaks: true }).lex(text).map(element);
+}
 
-export const Markdown = ({ text }) => <div class="markdown">{markdown(text)}</div>;
+export const Markdown = ({ text, sources }) => <div class="markdown">{markdown(text, sources)}</div>;

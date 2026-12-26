@@ -1,8 +1,11 @@
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TEXT_TYPES, allowFolder, canLinkFolder, forgetFolder, linkFolder, readDocument, readLinkedFolder, readPickedFolder, savedFolder } from '../engine/files.js';
+import { sourcesOf } from '../engine/context.js';
 import { t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
 import { Markdown } from '../ui/Markdown.jsx';
+import { SourceLink } from '../ui/SourceLink.jsx';
 import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
 
 const Help = ({ label, onClick }) => (
@@ -86,6 +89,18 @@ export function ChatPane({ session, onExplain }) {
   );
 }
 
+const Sources = ({ sources }) => (
+  <div class="meta">
+    {t.sources}{' '}
+    {sources.map((s, i) => (
+      <Fragment key={s.title}>
+        {i > 0 && ', '}
+        <SourceLink source={s}>{s.title}</SourceLink>
+      </Fragment>
+    ))}
+  </div>
+);
+
 function Messages({ session }) {
   const { messages, run } = session.state;
   // column-reverse hält die Ansicht beim neuesten Beitrag.
@@ -95,13 +110,14 @@ function Messages({ session }) {
         {!messages.length && <p class="muted">{t.empty}</p>}
         {messages.map((m, i) => (
           <div key={i} class={`message ${m.role}`}>
-            {m.role === 'assistant' ? <Markdown text={m.text} /> : m.text}
+            {m.role === 'assistant' ? <Markdown text={m.text} sources={m.sources} /> : m.text}
+            {m.sources?.length > 0 && <Sources sources={m.sources} />}
             {m.meta && <div class="meta">{m.meta}</div>}
           </div>
         ))}
         {run && !run.done && (
           <div class="message assistant">
-            {run.stage === 'answer' && <Markdown text={run.answer} />}
+            {run.stage === 'answer' && <Markdown text={run.answer} sources={sourcesOf(run.parts)} />}
             {run.busy ? (
               <div class="meta waiting">
                 {run.stage === 'answer' ? <Sparks on cols={7} rows={3} /> : <Spinner />}

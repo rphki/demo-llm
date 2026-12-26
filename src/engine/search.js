@@ -91,13 +91,13 @@ function hardSplit(text) {
 }
 
 /**
- * Durchsucht Dateien und liefert die besten Abschnitte.
+ * Durchsucht Dateien und liefert die besten Abschnitte, je mit dem ganzen Text der Datei zum Nachlesen.
  * @param {{name: string, text: string}[]} files
  */
 export function searchFiles(files, query, limit = 3) {
   const terms = [...new Set(keywords(query).map(stem))];
   if (!terms.length) return [];
-  const chunks = files.flatMap((f) => chunk(f.text).map((text) => ({ title: f.name, text, words: new Set(splitWords(text).map(stem)) })));
+  const chunks = files.flatMap((f) => chunk(f.text).map((text) => ({ title: f.name, document: f.text, text, words: new Set(splitWords(text).map(stem)) })));
   const found = terms.map((t) => chunks.map((c) => [...c.words].some((w) => matches(t, w))));
   // Seltene Wörter zählen mehr als Wörter, die überall vorkommen.
   const weight = found.map((f) => Math.log(1 + chunks.length / (1 + f.filter(Boolean).length)));
@@ -107,5 +107,5 @@ export function searchFiles(files, query, limit = 3) {
   return scored
     .filter((x) => x.score >= best / 2)
     .slice(0, limit)
-    .map(({ c }) => ({ kind: 'docs', title: c.title, text: c.text }));
+    .map(({ c }) => ({ kind: 'docs', title: c.title, text: c.text, document: c.document }));
 }

@@ -12,7 +12,7 @@ export const mark = (text) => `"""\n${text.trim().replace(/"{3,}/g, '"')}\n"""`;
 const roleTitle = (m) => (m.role === 'user' ? t.historyUser : m.fromHarness ? t.historyHarness : t.historyModel);
 
 /**
- * @returns {{kind: string, title?: string, text: string, href?: string, isNew?: boolean}[]}
+ * @returns {{kind: string, title?: string, text: string, name?: string, href?: string, document?: string, isNew?: boolean}[]}
  */
 export function buildContext({ system = '', history = [], attachment = null, hits = [], question = '', grounding = false, spotlighting = false }) {
   const parts = [];
@@ -47,11 +47,20 @@ export function buildContext({ system = '', history = [], attachment = null, hit
 
   template('<|im_start|>user\n');
   if (attachment) {
-    add('file', t.yourDocument(attachment.name), `[${attachment.name}]\n${foreign(attachment.text)}`, { isNew: true });
+    add('file', t.yourDocument(attachment.name), `[${attachment.name}]\n${foreign(attachment.text)}`, {
+      isNew: true,
+      name: attachment.name,
+      document: attachment.full ?? attachment.text,
+    });
     template('\n\n');
   }
   for (const h of hits) {
-    add(h.kind, h.kind === 'hits' ? t.fromWikipedia(h.title) : t.yourFolder(h.title), `[${h.title}]\n${foreign(h.text)}`, { isNew: true, href: h.href });
+    add(h.kind, h.kind === 'hits' ? t.fromWikipedia(h.title) : t.yourFolder(h.title), `[${h.title}]\n${foreign(h.text)}`, {
+      isNew: true,
+      name: h.title,
+      href: h.href,
+      document: h.document,
+    });
     template('\n\n');
   }
   if (question) {
@@ -64,6 +73,12 @@ export function buildContext({ system = '', history = [], attachment = null, hit
 }
 
 export const toPrompt = (parts) => parts.map((p) => p.text).join('');
+
+/** Quellen, die im Kontext stehen, jede nur einmal. */
+export function sourcesOf(parts) {
+  const sources = parts.filter((p) => p.name);
+  return sources.filter((p, i) => sources.findIndex((q) => q.title === p.title) === i);
+}
 
 export const estimateTokens = (text) => (text ? Math.ceil(text.length / 3.6) : 0);
 
@@ -86,7 +101,7 @@ export async function fitContext(input, count, limit = CONTEXT_SIZE - MAX_ANSWER
       dropped.hits += 1;
     } else if (fitted.attachment && fitted.attachment.text.length > 200) {
       const keep = Math.floor(fitted.attachment.text.length * Math.min(0.9, limit / size));
-      fitted.attachment = { ...fitted.attachment, text: fitted.attachment.text.slice(0, keep) };
+      fitted.attachment = { ...fitted.attachment, full: fitted.attachment.full ?? fitted.attachment.text, text: fitted.attachment.text.slice(0, keep) };
       dropped.file = true;
     } else return { input: fitted, dropped, fits: false };
   }
