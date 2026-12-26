@@ -43,7 +43,7 @@ export default {
       ['Der Harness legt den System-Prompt davor.', 'Darin steht, wie sich das Modell verhalten soll.'],
       ['Dann legt er den Verlauf dazu.', 'Sonst wüsste das Modell nichts vom bisherigen Gespräch.'],
       ['Alles zusammen geht als ein Text an das Modell.', 'Mehr sieht es nicht.'],
-      ['Das Modell rechnet und schreibt Token für Token.', '', 'Ein kurzes Stück Text.'],
+      ['Das Modell rechnet und schreibt Token für Token.', '', 'Ein Token ist ein kurzes Stück Text.'],
       ['Das Ergebnis ist fertig.', 'Das Modell merkt sich davon nichts.'],
     ],
   },

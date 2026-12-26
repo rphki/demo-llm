@@ -43,7 +43,7 @@ export default {
       ['The harness puts the system prompt in front.', 'It says how the model should behave.'],
       ['Then it adds the history.', 'Without it, the model would know nothing about the conversation.'],
       ['Everything goes to the model as one text.', 'The model sees nothing else.'],
-      ['The model computes and writes token by token.', '', 'A short piece of text.'],
+      ['The model computes and writes token by token.', '', 'A token is a short piece of text.'],
       ['The result is ready.', 'The model does not remember any of it.'],
     ],
   },
