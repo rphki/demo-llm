@@ -66,14 +66,16 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   await expect(page.locator('.message.assistant').last()).toContainText('nicht eindeutig geklärt');
 });
 
-test('Nur mit Quelle: der Harness antwortet selbst', async ({ page }) => {
+test('Grounding: der Harness antwortet selbst', async ({ page }) => {
   await openChat(page);
   await addFolder(page, 'de');
   await page.getByRole('button', { name: 'Aus', exact: true }).click();
-  await page.getByRole('switch', { name: 'Nur mit Quelle' }).click();
+  await page.getByRole('switch', { name: 'Grounding' }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
+  await page.locator('.security').getByRole('button', { name: 'Spotlighting' }).click();
+  await expect(page).toHaveURL(/#unter-der-haube\/spotlighting$/);
 });
 
 test('Dokument anhängen und Ordner auswählen', async ({ page }) => {

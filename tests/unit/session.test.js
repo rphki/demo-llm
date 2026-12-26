@@ -34,7 +34,7 @@ describe('Session', () => {
     await ask(EXAMPLES[0]);
     expect((await ask(EXAMPLES[1], { history: false })).text).toContain('Zusammenhang');
   });
-  it('fragt mit „Nur mit Quelle“ das Modell nicht, wenn nichts gefunden wurde', async () => {
+  it('fragt mit Grounding das Modell nicht, wenn nichts gefunden wurde', async () => {
     const { session, model, ask } = start();
     expect(await ask(EXAMPLES[3], { grounding: true })).toMatchObject({ text: t.noSource, fromHarness: true });
     expect(model.generate).not.toHaveBeenCalled();

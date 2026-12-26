@@ -23,7 +23,7 @@ character it gets.
   *Agentic*: the model chooses the search words, checks the results and searches up to three times. The *Search*
   tab shows every round, including what the model received and wrote.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
-  *Sources only* (grounding) prevents made-up answers, *Mark foreign text* (spotlighting) helps against
+  *Grounding* tells the model to answer only with a source, *Spotlighting* marks foreign text and helps against
   prompt injection.
 - **Thinking.** Let the model think before it answers and read everything it writes while doing so.
 - **Choose the model.** Click the model name to switch between several models in the browser or to use your

@@ -9,12 +9,6 @@ import { Markdown } from '../ui/Markdown.jsx';
 import { SourceLink } from '../ui/SourceLink.jsx';
 import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
 
-const Help = ({ label, onClick }) => (
-  <button type="button" class="help" title={label} aria-label={label} onClick={onClick}>
-    <span>?</span>
-  </button>
-);
-
 export function ChatPane({ session, onExplain }) {
   const s = session.state;
   const locked = !!s.run;
@@ -62,19 +56,17 @@ export function ChatPane({ session, onExplain }) {
           <Switch on={s.history} onChange={toggle('history')} disabled={locked}>
             {t.history}
           </Switch>
-          <span class="with-help">
-            <Switch on={s.grounding} onChange={toggle('grounding')} disabled={locked}>
-              {t.grounding}
-            </Switch>
-            <Help label={t.groundingHelp} onClick={() => onExplain('grounding')} />
-          </span>
-          <span class="with-help">
-            <Switch on={s.spotlighting} onChange={toggle('spotlighting')} disabled={locked}>
-              {t.spotlighting}
-            </Switch>
-            <Help label={t.spotlightingHelp} onClick={() => onExplain('spotlighting')} />
-          </span>
         </div>
+        <p class="muted small security">
+          {['grounding', 'spotlighting'].map((id) => (
+            <span key={id}>
+              <button type="button" class="source" title={t.asAnimation} onClick={() => onExplain(id)}>
+                {t[id]}
+              </button>
+              : {t.securityInfo[id]}
+            </span>
+          ))}
+        </p>
       </div>
 
       <Messages session={session} />

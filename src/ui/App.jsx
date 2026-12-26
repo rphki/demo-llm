@@ -152,8 +152,15 @@ export function App() {
               {t.thinking}
             </Switch>
           )}
+          {session &&
+            !hood &&
+            ['grounding', 'spotlighting'].map((id) => (
+              <Switch key={id} on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run} title={t.securityInfo[id]}>
+                {t[id]}
+              </Switch>
+            ))}
         </span>
-        <button type="button" class="header-link" onClick={() => setAbout(true)}>
+        <button type="button" class="header-link about-link" onClick={() => setAbout(true)}>
           {t.aboutApp(APP_NAME)}
         </button>
         <button type="button" class="header-link language" lang={lang === 'de' ? 'en' : 'de'} aria-label={t.otherLanguage} onClick={toggleLang}>

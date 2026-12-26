@@ -93,9 +93,8 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .levels { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; font-size: 14px; }
 .levels .segments button { min-height: 32px; padding: 0 11px; }
 .levels button:disabled { opacity: .6; }
-.with-help { display: flex; align-items: center; }
-.help { width: 28px; height: 40px; display: flex; align-items: center; justify-content: center; }
-.help span { width: 20px; height: 20px; border: 1.5px solid var(--muted); border-radius: 50%; font-size: 13px; line-height: 17px; font-weight: 700; color: var(--muted); }
+.security { padding-bottom: 4px; line-height: 1.5; }
+.security span { display: block; }
 
 .messages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px; display: flex; flex-direction: column-reverse; }
 .messages > div { margin-bottom: auto; display: flex; flex-direction: column; gap: 14px; }
@@ -332,10 +331,12 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 }
 
 /* Schmale Fenster */
-@media (max-width: 1260px) {
+@media (max-width: 1320px) {
   .model-button { padding: 0 6px; }
+  .model-button .muted { display: none; }
   header, .status { column-gap: 8px; }
 }
-@media (max-width: 1100px) {
-  .model-button .muted { display: none; }
+/* Das Über-Fenster öffnet auch der Klick auf Logo und Name. */
+@media (max-width: 1140px) {
+  .about-link { display: none; }
 }
