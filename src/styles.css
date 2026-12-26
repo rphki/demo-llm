@@ -71,7 +71,10 @@ nav { display: flex; padding: 3px; border-radius: 13px; background: var(--btn); 
 nav button { min-height: 38px; padding: 0 16px; border-radius: 10px; font-weight: 600; }
 nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .status { font-size: 14px; display: flex; align-items: center; gap: 12px; }
-.model-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px; }
+.model-button { min-width: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px; }
+.model-button strong, .model-button .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-button strong { flex: 0 1 auto; max-width: 260px; }
+.model-button .muted { flex: 0 999 auto; }
 .model-button:hover { background: var(--btn); }
 
 /* Chat und Kontext */
@@ -314,4 +317,11 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
   .context { border-left: 0; border-top: 1px solid var(--line); }
   .start main { padding: 24px; }
   .hood { padding: 16px; }
+}
+
+/* In schmalen Fenstern bleibt vom Modell nur der Name. */
+@media (max-width: 1260px) {
+  .model-button { padding: 0 6px; }
+  .model-button .muted { display: none; }
+  header, .status { column-gap: 8px; }
 }

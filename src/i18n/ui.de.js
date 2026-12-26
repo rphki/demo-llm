@@ -195,7 +195,7 @@ export default {
   readable: 'Lesbar',
   raw: 'Quelltext',
   thinkingInfo: 'Das schreibt das Modell, bevor es antwortet. In den Verlauf kommt nur die Antwort.',
-  thinkingOff: 'Thinking ist aus. Schalte es links ein, dann steht hier, was das Modell vor der Antwort schreibt.',
+  thinkingOff: 'Thinking ist aus. Schalte es oben neben dem Modell ein, dann steht hier, was das Modell vor der Antwort schreibt.',
   thinkingSoon: 'Hier steht nach dem Senden, was das Modell vor der Antwort schreibt.',
   thinkingWasOff: 'Bei dieser Anfrage hat das Modell nicht nachgedacht.',
   hits: (n) => `${n} ${n === 1 ? 'Fundstelle kommt' : 'Fundstellen kommen'} in den Kontext:`,

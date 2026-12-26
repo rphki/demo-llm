@@ -67,9 +67,6 @@ export function ChatPane({ session, onExplain }) {
             </Switch>
             <Help label={t.spotlightingHelp} onClick={() => onExplain('spotlighting')} />
           </span>
-          <Switch on={s.thinking && s.info.thinks} onChange={toggle('thinking')} disabled={locked || !s.info.thinks} title={s.info.thinks ? t.thinkingTitle : t.thinkingImpossible}>
-            {t.thinking}
-          </Switch>
         </div>
       </div>
 

@@ -12,7 +12,7 @@ import { searchWikipedia } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
 import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
-import { Brand, ICONS, Icon, Logo } from './bits.jsx';
+import { Brand, ICONS, Icon, Logo, Switch } from './bits.jsx';
 import { Models } from './Models.jsx';
 import { Start } from './Start.jsx';
 
@@ -141,6 +141,16 @@ export function App() {
               <span class="muted">{t.runsOn[session.state.info.source]}</span>
               <Icon d={ICONS.down} size={12} box={14} width={2} />
             </button>
+          )}
+          {session && !hood && (
+            <Switch
+              on={session.state.thinking && session.state.info.thinks}
+              onChange={(thinking) => session.change({ thinking })}
+              disabled={!!session.state.run || !session.state.info.thinks}
+              title={session.state.info.thinks ? t.thinkingTitle : t.thinkingImpossible}
+            >
+              {t.thinking}
+            </Switch>
           )}
         </span>
         <button type="button" class="button" lang={lang === 'de' ? 'en' : 'de'} onClick={toggleLang}>

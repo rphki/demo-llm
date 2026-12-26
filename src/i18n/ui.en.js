@@ -195,7 +195,7 @@ export default {
   readable: 'Readable',
   raw: 'Raw text',
   thinkingInfo: 'The model writes this before it answers. Only the answer goes into the history.',
-  thinkingOff: 'Thinking is off. Turn it on on the left to see here what the model writes before it answers.',
+  thinkingOff: 'Thinking is off. Turn it on at the top next to the model to see here what the model writes before it answers.',
   thinkingSoon: 'After sending, you can see here what the model writes before it answers.',
   thinkingWasOff: 'The model did not think for this request.',
   hits: (n) => `${n} ${n === 1 ? 'search result goes' : 'search results go'} into the context:`,
