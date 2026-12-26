@@ -1,0 +1,21 @@
+# Dependabot opens pull requests for outdated dependencies. They are tested by workflows/web.yml.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      # The tests run without the real model, and src/engine/worker.js uses an internal
+      # part of WebLLM. Update it by hand and try it in the browser.
+      - dependency-name: "@mlc-ai/web-llm"

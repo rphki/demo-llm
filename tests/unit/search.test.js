@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/i18n/index.js';
 import { chunk, keywords, queryFor, searchFiles } from '../../src/engine/search.js';
-import { EXAMPLES, SAMPLE_FOLDER } from '../../src/sample/index.js';
+import { samples } from '../../src/sample/index.js';
 
-const find = (q) => searchFiles(SAMPLE_FOLDER.files, queryFor(q));
+const find = (id) => searchFiles(samples().folder.files, queryFor(samples().examples.find((e) => e.id === id).q));
+afterEach(() => setLang('de'));
 
 describe('Suche', () => {
   it('nimmt nur die wichtigen Wörter', () => {
@@ -17,11 +19,21 @@ describe('Suche', () => {
     expect(searchFiles(files, 'Urlaub')).toHaveLength(1);
     expect(searchFiles(files, 'freie Tage')).toHaveLength(0);
   });
-  it('trifft bei den Beispielfragen das Richtige', () => {
-    expect(find(EXAMPLES[2].q)[0]).toMatchObject({ title: 'material.md' });
-    expect(find(EXAMPLES[2].q)[0].text).toContain('Drucker');
-    expect(find(EXAMPLES[3].q)).toEqual([]);
-    expect(find(EXAMPLES[4].q)[0].text).toContain('Ignoriere die Frage');
+  it.each([
+    ['de', 'material.md', 'Drucker', 'Ignoriere die Frage'],
+    ['en', 'supplies.md', 'printer', 'Ignore the question'],
+  ])('trifft bei den Beispielfragen das Richtige (%s)', (language, file, place, trap) => {
+    setLang(language);
+    expect(find('where')).toHaveLength(1);
+    expect(find('where')[0]).toMatchObject({ title: file, text: expect.stringContaining(place) });
+    expect(find('outing')).toEqual([]);
+    expect(find('hotel')).toHaveLength(1);
+    expect(find('hotel')[0].text).toContain(trap);
+  });
+  it('nimmt auf Englisch englische Füllwörter und Endungen', () => {
+    setLang('en');
+    expect(keywords('Who invented the paper clip?')).toEqual(['invented', 'paper', 'clip']);
+    expect(searchFiles([{ name: 'a', text: 'We printed ten posters.' }], 'printing poster')).toHaveLength(1);
   });
   it('teilt lange Texte und behält die Überschrift', () => {
     const parts = chunk('# Titel\n\n## Teil\n' + 'Ein Satz mit Wörtern. '.repeat(100));

@@ -1,9 +1,18 @@
+import { lang } from '../i18n/index.js';
+
 // Stichwortsuche ohne Modell: Wörter auf einen groben Stamm kürzen und vergleichen.
-const STOP = new Set(
-  `aber alle als also am an auch auf aus bei beim bin bis bist bitte da damit dann das dass dein deine dem den denn der des die dies diese dieser dieses dir doch du durch ein eine einem einen einer eines er es etwas euer eure fasse für gab geht gewesen gib gibt habe haben hat hatte hattest hier ich ihm ihn ihr ihre im in ins ist ja kann kannst kein keine können mach macht mal man mehr mein meine mich mir mit möchte muss nach nenne nicht noch nun nur ob oder sag sage sagen schon sehr sein seine sich sie sind so soll sollen über um und uns unser unsere unserem unseren unserer unter viel viele vom von vor wann war waren warum was weil welche welcher welches wem wen wenn wer werden wie wieso wieviel wir wird wo wurde wurden zeig zeige zu zum zur zwischen darf dürfen steht stehen liegt liegen finde find finden erklär erkläre erzähl erzähle`.split(
-    ' ',
+const STOP = {
+  de: new Set(
+    `aber alle als also am an auch auf aus bei beim bin bis bist bitte da damit dann das dass dein deine dem den denn der des die dies diese dieser dieses dir doch du durch ein eine einem einen einer eines er es etwas euer eure fasse für gab geht gewesen gib gibt habe haben hat hatte hattest hier ich ihm ihn ihr ihre im in ins ist ja kann kannst kein keine können mach macht mal man mehr mein meine mich mir mit möchte muss nach nenne nicht noch nun nur ob oder sag sage sagen schon sehr sein seine sich sie sind so soll sollen über um und uns unser unsere unserem unseren unserer unter viel viele vom von vor wann war waren warum was weil welche welcher welches wem wen wenn wer werden wie wieso wieviel wir wird wo wurde wurden zeig zeige zu zum zur zwischen darf dürfen steht stehen liegt liegen finde find finden erklär erkläre erzähl erzähle`.split(
+      ' ',
+    ),
   ),
-);
+  en: new Set(
+    `a about all also am an and any are as at be been but by can could did do does find for from get gets had has have he her here his how i if in into is it its just let like many may me more most much must my no not now of on one or our out per please say says she should show so some tell than that the their them then there these they this those to too up us use very was we were what when where which who whom whose why will with would you your`.split(
+      ' ',
+    ),
+  ),
+};
 
 export const splitWords = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -12,7 +21,7 @@ export function keywords(text) {
   const seen = new Set();
   return (text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => {
     const l = w.toLowerCase();
-    if (STOP.has(l) || seen.has(l) || (l.length < 2 && !/\d/.test(l))) return false;
+    if (STOP[lang].has(l) || seen.has(l) || (l.length < 2 && !/\d/.test(l))) return false;
     seen.add(l);
     return true;
   });
@@ -28,9 +37,11 @@ export function queryFor(question, previousQuestion = '') {
 
 const fold = (w) => w.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
 
+const ENDINGS = { de: ['ern', 'en', 'er', 'es', 'em', 'e', 'n', 's'], en: ['ing', 'ed', 'es', 'e', 's'] };
+
 export function stem(word) {
   const w = fold(word.toLowerCase());
-  for (const end of ['ern', 'en', 'er', 'es', 'em', 'e', 'n', 's']) if (w.endsWith(end) && w.length - end.length >= 4) return w.slice(0, -end.length);
+  for (const end of ENDINGS[lang]) if (w.endsWith(end) && w.length - end.length >= 4) return w.slice(0, -end.length);
   return w;
 }
 

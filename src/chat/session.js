@@ -1,24 +1,24 @@
 // Der Harness: nimmt die Frage, sucht, baut den Kontext, fragt das Modell. Ohne Oberfläche, damit er sich testen lässt.
-import { NO_SOURCE, buildContext, estimateTokens, fitContext, toPrompt } from '../engine/context.js';
+import { buildContext, estimateTokens, fitContext, toPrompt } from '../engine/context.js';
 import { queryFor, searchFiles } from '../engine/search.js';
-import { PROMPTS, SAMPLE_DOCUMENT, SAMPLE_FOLDER } from '../sample/index.js';
-
-const num = (n) => n.toLocaleString('de-DE');
+import { num, setLang, t } from '../i18n/index.js';
+import { samples } from '../sample/index.js';
 
 export class Session {
   constructor({ model, searchWikipedia, readLinkedFolder }) {
     Object.assign(this, { model, searchWikipedia, readLinkedFolder });
     this.listeners = new Set();
+    const { prompts, folder } = samples();
     this.state = {
-      promptId: PROMPTS[0].id,
-      system: PROMPTS[0].text,
+      promptId: prompts[0].id,
+      system: prompts[0].text,
       editing: false,
       wikipedia: true,
       history: true,
       grounding: false,
       spotlighting: false,
       step: true,
-      folder: SAMPLE_FOLDER,
+      folder,
       searchFolder: true,
       attachment: null,
       draft: '',
@@ -90,12 +90,28 @@ export class Session {
   }
 
   pickPrompt(id) {
-    this.change({ promptId: id, system: PROMPTS.find((p) => p.id === id).text, editing: id === 'own' });
+    this.change({ promptId: id, system: samples().prompts.find((p) => p.id === id).text, editing: id === 'own' });
   }
 
   pickExample({ q, set, attach }) {
-    const folder = set.searchFolder && !this.state.folder ? { folder: SAMPLE_FOLDER } : {};
-    this.change({ ...folder, ...set, draft: q, ...(attach && !this.state.attachment ? { attachment: SAMPLE_DOCUMENT } : {}) });
+    const folder = set.searchFolder && !this.state.folder ? { folder: samples().folder } : {};
+    this.change({ ...folder, ...set, draft: q, ...(attach && !this.state.attachment ? { attachment: samples().document } : {}) });
+  }
+
+  /** Sprache wechseln. Beispiele wechseln mit, Eigenes bleibt, wie es ist. */
+  setLanguage(next) {
+    const s = this.state;
+    const from = samples();
+    setLang(next);
+    const to = samples();
+    const prompt = (list) => list.prompts.find((p) => p.id === s.promptId).text;
+    this.set({
+      system: s.system === prompt(from) ? prompt(to) : s.system,
+      folder: s.folder?.sample ? to.folder : s.folder,
+      attachment: s.attachment === from.document ? to.document : s.attachment,
+      draft: to.examples[from.examples.findIndex((e) => e.q === s.draft)]?.q ?? s.draft,
+    });
+    if (!s.run) this.refreshPreview();
   }
 
   reset() {
@@ -141,8 +157,8 @@ export class Session {
     const problems = [];
     const guarded = (promise, message) => promise.catch(() => (problems.push(message), []));
     const [wiki, docs] = await Promise.all([
-      s.wikipedia ? guarded(this.searchWikipedia(query), 'Wikipedia ist gerade nicht erreichbar.') : [],
-      s.folder && s.searchFolder ? guarded(this.searchFolder(query), 'Der Ordner lässt sich gerade nicht lesen.') : [],
+      s.wikipedia ? guarded(this.searchWikipedia(query), t.wikipediaDown) : [],
+      s.folder && s.searchFolder ? guarded(this.searchFolder(query), t.folderDown) : [],
     ]);
     if (this.turn !== turn || this.searchId !== searchId || this.state.run?.stage !== 'search') return;
     this.set({ error: problems.join(' ') });
@@ -176,7 +192,7 @@ export class Session {
     if (this.withoutSource) {
       this.finish([
         { role: 'user', text: run.question },
-        { role: 'assistant', fromHarness: true, text: NO_SOURCE, meta: 'Vom Harness, das Modell wurde nicht gefragt' },
+        { role: 'assistant', fromHarness: true, text: t.noSource, meta: t.fromHarness },
       ]);
       return;
     }
@@ -189,7 +205,7 @@ export class Session {
       return;
     }
     if (this.turn !== turn) return;
-    if (!prepared.fits) return this.fail(new Error('Der Text ist zu lang für das Modell. Kürze die Frage oder den System-Prompt.'));
+    if (!prepared.fits) return this.fail(new Error(t.tooLong));
     this.patchRun({ ...prepared, busy: false });
     if (!run.step) await this.toAnswer(turn);
   }
@@ -206,11 +222,11 @@ export class Session {
     }
     if (this.turn !== turn) return;
     const tokensIn = result.tokensIn ?? run.parts.reduce((n, p) => n + p.tokens, 0);
-    const cut = result.finish === 'length' ? ', abgeschnitten' : result.finish === 'abort' ? ', angehalten' : '';
+    const cut = result.finish === 'length' ? `, ${t.cut}` : result.finish === 'abort' ? `, ${t.stopped}` : '';
     const answer = {
       role: 'assistant',
-      text: result.text || '(leere Antwort)',
-      meta: `${num(tokensIn)} Tokens hinein, ${num(result.tokensOut ?? estimateTokens(result.text))} heraus${cut}`,
+      text: result.text || t.emptyAnswer,
+      meta: t.tokenMeta(num(tokensIn), num(result.tokensOut ?? estimateTokens(result.text))) + cut,
     };
     const messages = [...run.before, { role: 'user', text: run.question }, answer];
     const records = [...this.state.records, { parts: run.parts, dropped: run.dropped }];

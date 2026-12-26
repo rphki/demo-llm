@@ -24,28 +24,6 @@
   color-scheme: dark;
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
-:root.light {
-  --bg: #fff;
-  --panel: #f3f3f5;
-  --ink: #1f1f22;
-  --muted: #5c5c62;
-  --line: #d2d2d7;
-  --btn: #e4e4e8;
-  --field: #fff;
-  --soft: #fff;
-  --link: #a8480a;
-  --bad: #c02626;
-  --sys: #0b3d8c;
-  --guard: #5d7a00;
-  --hist: #6f9fe8;
-  --file: #0a7f8f;
-  --hits: #c48a00;
-  --docs: #a83a86;
-  --quest: #1c7a5a;
-  --tool: #6a4fd0;
-  --tmpl: #98a2a8;
-  color-scheme: light;
-}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -209,22 +187,27 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .hood-title h2 { font-size: 24px; letter-spacing: -.02em; }
 .caption { padding: 12px 18px; border-radius: 12px; background: var(--panel); font-size: 18px; line-height: 1.4; }
 
+.copyright { display: flex; align-items: center; gap: 12px; padding-top: 10px; font-size: 13px; color: var(--muted); }
+.copyright a, .copyright img { display: block; }
 .stage { position: relative; transform-origin: 0 0; }
 .node { position: absolute; padding: 14px 18px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; transition: border-color .3s; }
-.node.on { border-color: var(--cta); }
+.node.on { border-color: var(--cta); animation: glow 1.1s ease-in-out infinite alternate; }
+.node.centered { align-items: center; justify-content: center; text-align: center; }
+.node.harness-box { flex-direction: row; align-items: baseline; justify-content: space-between; }
+.node.tape-box { padding: 10px 19px; }
+.node.probs { gap: 14px; }
+.node.source-box, .node.result-box { padding: 9px 14px; gap: 6px; font-size: 16px; }
 .node-name { font-size: 20px; }
-.arrow { position: absolute; color: var(--line); }
-.arrow.on { color: var(--cta); }
+.arrow { position: absolute; z-index: 3; color: var(--line); }
+.arrow.on { color: var(--cta); filter: drop-shadow(0 0 9px color-mix(in srgb, var(--cta) 60%, transparent)); }
 .arrow .march { opacity: 0; }
 .arrow.on .march { opacity: .95; animation: march .45s linear infinite; }
-.wheel { flex: none; opacity: .35; }
-.wheel.on { opacity: 1; }
-.wheel.on, .spinner { animation: turn .9s linear infinite; }
-.flying { position: absolute; left: 0; top: 0; z-index: 6; opacity: 0; pointer-events: none; white-space: nowrap; }
-.pill { padding: 8px 16px; border-radius: 10px; background: var(--cta); color: var(--oncta); font-weight: 700; font-size: 16px; }
-.pill, .lifted, .pack { box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
-.pack { display: flex; flex-direction: column; gap: 5px; padding: 10px; border-radius: 12px; background: var(--ink); }
-.pack span { display: block; width: 120px; height: 18px; border-radius: 5px; }
+/* Das Modell rechnet: kleine Quadrate in Blautönen, die flackern. */
+.sparks { flex: none; display: inline-grid; }
+.sparks i { border-radius: 22%; opacity: .28; }
+.sparks.on i { animation: spark 1s ease-in-out infinite; }
+.sparks.on i:nth-child(3n) { opacity: .9; }
+.spinner { animation: turn .9s linear infinite; }
 
 .stage-label { position: absolute; top: 158px; font-size: 16px; font-weight: 600; }
 .tape-head { display: flex; justify-content: space-between; color: var(--muted); }
@@ -234,38 +217,36 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .prob { display: flex; align-items: center; gap: 12px; height: 24px; font-size: 17px; transition: opacity .3s; }
 .prob .token { flex: none; width: 108px; }
 .prob .bar { flex: 1; height: 20px; border-radius: 5px; background: var(--field); }
-.prob .bar span { display: block; height: 20px; border-radius: 5px; }
+.prob .bar span { display: block; height: 20px; border-radius: 5px; background: var(--sys); }
+.prob.winner { font-weight: 700; }
+.prob.winner .bar span { background: var(--cta); }
 .prob .value { flex: none; width: 48px; text-align: right; }
 .chosen { display: flex; align-items: center; height: 60px; }
 
 .bubble { padding: 8px 12px; border-radius: 10px; background: var(--btn); line-height: 1.4; }
-.bubble.answer { background: var(--cta); color: var(--oncta); font-weight: 600; }
 .badge { padding: 3px 10px; border-radius: 8px; font-size: 14px; font-weight: 700; color: #1c1c1e; background: var(--guard); }
 .badge.bad { background: var(--bad); }
-.light .badge { color: #fff; }
 .shelf { position: absolute; top: 354px; width: 210px; height: 96px; padding: 14px 16px; border-radius: 12px; background: var(--field); box-shadow: inset 6px 0 0 var(--kind); display: flex; flex-direction: column; }
-.shelf.on { outline: 3px solid var(--cta); }
-.box-head { display: flex; align-items: center; justify-content: space-between; height: 28px; font-size: 17px; }
+.shelf.on { box-shadow: inset 6px 0 0 var(--kind), 0 0 0 3px var(--kind), 0 0 26px 4px color-mix(in srgb, var(--kind) 55%, transparent); }
+.shelves { position: absolute; left: 322px; top: 328px; }
 .box-items { display: flex; gap: 8px; }
 .item { padding: 3px 8px; border-radius: 6px; font-size: 13px; background: var(--field); }
 .item.hit { background: var(--docs); color: #1c1c1e; }
-.light .item.hit { color: #fff; }
-.says { min-height: 66px; line-height: 1.45; }
+.says { line-height: 1.45; }
+.node.centered .says { min-height: 44px; }
 .says span { display: inline-block; margin-right: .28em; }
 .says.speaking { font-weight: 700; }
 .says.bad { color: var(--bad); }
 .row { position: absolute; z-index: 2; left: 320px; width: 440px; height: 48px; padding: 0 14px 0 18px; border-radius: 10px; background: var(--field); box-shadow: inset 7px 0 0 var(--kind); display: flex; align-items: center; gap: 10px; transition: top .7s, opacity .4s; }
-.row.fresh { z-index: 5; box-shadow: inset 7px 0 0 var(--kind), 0 0 0 3px var(--kind); transition: none; }
+.row.fresh { z-index: 5; box-shadow: inset 7px 0 0 var(--kind), 0 0 0 3px var(--kind), 0 0 24px 3px color-mix(in srgb, var(--kind) 50%, transparent); transition: none; }
 .row strong { flex: none; width: 118px; font-weight: 600; }
 .row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Jede Bewegung gibt es doppelt (a und b). Der Wechsel startet sie bei jedem Schritt neu. */
-@keyframes fly-a { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)) translate(-50%, -50%) scale(var(--s0)); } 14% { opacity: 1; transform: translate(var(--x0), var(--y0)) translate(-50%, -50%) scale(var(--s0)); } 50% { opacity: 1; transform: translate(var(--xm), var(--ym)) translate(-50%, -50%) scale(var(--sm)); } 88% { opacity: 1; transform: translate(var(--x1), var(--y1)) translate(-50%, -50%) scale(var(--s1)); } 100% { opacity: 0; transform: translate(var(--x1), var(--y1)) translate(-50%, -50%) scale(var(--s1)); } }
-@keyframes fly-b { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)) translate(-50%, -50%) scale(var(--s0)); } 14% { opacity: 1; transform: translate(var(--x0), var(--y0)) translate(-50%, -50%) scale(var(--s0)); } 50% { opacity: 1; transform: translate(var(--xm), var(--ym)) translate(-50%, -50%) scale(var(--sm)); } 88% { opacity: 1; transform: translate(var(--x1), var(--y1)) translate(-50%, -50%) scale(var(--s1)); } 100% { opacity: 0; transform: translate(var(--x1), var(--y1)) translate(-50%, -50%) scale(var(--s1)); } }
-@keyframes rise-a { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(.7); } 16% { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(.7); } 100% { opacity: 1; transform: none; } }
-@keyframes rise-b { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(.7); } 16% { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(.7); } 100% { opacity: 1; transform: none; } }
 @keyframes show-a { from { opacity: 0; } to { opacity: 1; } }
 @keyframes show-b { from { opacity: 0; } to { opacity: 1; } }
+@keyframes glow { from { box-shadow: 0 0 14px 2px color-mix(in srgb, var(--cta) 45%, transparent); } to { box-shadow: 0 0 54px 14px color-mix(in srgb, var(--cta) 72%, transparent); } }
+@keyframes spark { 0%, 100% { opacity: .12; } 40% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.15); } 60% { opacity: .55; } }
 @keyframes march { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
 @keyframes scan { 0%, 60%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 3px var(--cta); } }
 @keyframes turn { to { transform: rotate(360deg); } }

@@ -3,34 +3,35 @@ import { APP_NAME, MODEL_NAME } from '../config.js';
 import { ChatPane } from '../chat/ChatPane.jsx';
 import { ContextPane } from '../chat/ContextPane.jsx';
 import { Session } from '../chat/session.js';
-import { createDemoModel, demoWikipedia } from '../engine/demo.js';
-import { rememberLoaded } from '../engine/device.js';
+import { isMobile, rememberLoaded } from '../engine/device.js';
 import { readLinkedFolder } from '../engine/files.js';
 import { createModel } from '../engine/model.js';
 import { searchWikipedia } from '../engine/wikipedia.js';
-import { Hood, TABS } from '../hood/Hood.jsx';
+import { Hood } from '../hood/Hood.jsx';
+import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
 import { Brand, ICONS, Icon, Logo } from './bits.jsx';
 import { Start } from './Start.jsx';
 
-// Jede Animation hat eine eigene Adresse, etwa #unter-der-haube/rag.
-const HOOD = 'unter-der-haube';
+// Jede Animation hat eine eigene Adresse, etwa #unter-der-haube/rag oder #under-the-hood/rag.
+const HOOD = { de: 'unter-der-haube', en: 'under-the-hood' };
+const MOBILE = isMobile(navigator);
+
 function readHash() {
   const [page, tab] = location.hash.slice(1).split('/');
-  return { hood: page === HOOD, tab: TABS.some(([id]) => id === tab) ? tab : 'loop' };
+  return { hood: Object.values(HOOD).includes(page), tab: Object.hasOwn(t.tabs, tab ?? '') ? tab : 'loop' };
 }
 
 const loadError = (e) =>
   /quota|storage/i.test(`${e.name} ${e.message}`)
-    ? 'Der Speicherplatz im Browser reicht nicht für das Modell.'
+    ? t.errorSpace
     : /fetch|network/i.test(`${e.name} ${e.message}`)
-      ? 'Der Download ist abgebrochen. Prüfe die Verbindung und versuch es noch einmal, Geladenes bleibt erhalten.'
-      : `Das Modell ließ sich nicht starten. Meldung: ${e.message}`;
+      ? t.errorNetwork
+      : t.errorStart(e.message);
 
 export function App() {
   const [route, setRoute] = useState(readHash);
   const [about, setAbout] = useState(false);
-  const [light, setLight] = useState(() => localStorage.getItem('light') === '1');
   const [loading, setLoading] = useState(null);
   const [error, setError] = useState('');
   const [session, setSession] = useState(null);
@@ -44,17 +45,19 @@ export function App() {
     return () => removeEventListener('hashchange', update);
   }, []);
   useEffect(() => session?.subscribe(redraw), [session]);
-  const toggleLight = () => {
-    document.documentElement.classList.toggle('light', !light);
-    localStorage.setItem('light', light ? '0' : '1');
-    setLight(!light);
+  const showHood = (tab = lastTab.current) => (location.hash = `${HOOD[lang]}/${tab}`);
+  const toggleLang = () => {
+    const next = lang === 'de' ? 'en' : 'de';
+    if (session) session.setLanguage(next);
+    else setLang(next);
+    // Eine Vorgabe in der Adresse (?lang=en) gilt nach dem Umschalten nicht mehr.
+    history.replaceState(null, '', location.pathname + (route.hood ? `#${HOOD[next]}/${route.tab}` : ''));
+    redraw();
   };
-
-  const showHood = (tab = lastTab.current) => (location.hash = `${HOOD}/${tab}`);
   const showChat = () => (location.hash = '');
 
   const startSession = (model) => {
-    const next = new Session({ model, searchWikipedia: model.demo ? demoWikipedia : searchWikipedia, readLinkedFolder });
+    const next = new Session({ model, searchWikipedia, readLinkedFolder });
     setSession(next);
     if (import.meta.env.DEV) window.session = next;
   };
@@ -75,54 +78,41 @@ export function App() {
     setLoading(null);
   };
 
-  const status = session?.model.demo ? 'Beispiel ohne Modell, die Antworten sind vorbereitet' : session ? `${MODEL_NAME}, läuft in deinem Browser` : '';
-  const showStart = !route.hood && !session;
+
+  const hood = route.hood && !MOBILE;
 
   return (
     <div class="app">
       <header>
         <h1>
-          <button type="button" class="brand-button" title={`Über ${APP_NAME}`} aria-label={`Über ${APP_NAME}`} onClick={() => setAbout(true)}>
+          <button type="button" class="brand-button" title={t.aboutApp(APP_NAME)} aria-label={t.aboutApp(APP_NAME)} onClick={() => setAbout(true)}>
             <Logo size={46} />
             <Brand />
           </button>
         </h1>
-        <nav aria-label="Ansicht">
+        {!MOBILE && (
+        <nav aria-label={t.viewLabel}>
           <button type="button" aria-pressed={!route.hood} onClick={showChat}>
-            Chat
+            {t.chat}
           </button>
           <button type="button" aria-pressed={route.hood} onClick={() => showHood()}>
-            Unter der Haube
+            {t.hood}
           </button>
         </nav>
-        <span class="muted grow status">
-          {status}
-          {session?.model.demo && (
-            <button
-              type="button"
-              class="link"
-              onClick={() => {
-                setSession(null);
-                showChat();
-              }}
-            >
-              Zum Start
-            </button>
-          )}
-        </span>
-        <button type="button" class="button" onClick={toggleLight}>
-          <Icon d={ICONS.contrast} />
-          {light ? 'Dunkel' : 'Hell'}
+        )}
+        <span class="muted grow status">{session && t.statusModel(MODEL_NAME)}</span>
+        <button type="button" class="button" lang={lang === 'de' ? 'en' : 'de'} onClick={toggleLang}>
+          {lang === 'de' ? 'English' : 'Deutsch'}
         </button>
         <button type="button" class="button" onClick={() => setAbout(true)}>
           <Icon d={ICONS.info} />
-          Über dieses Programm
+          {t.about}
         </button>
       </header>
-      {route.hood && <Hood tab={route.tab} onTab={showHood} paused={about} />}
-      {showStart && <Start loading={loading} error={error} onLoad={load} onDemo={() => startSession(createDemoModel())} onHood={() => showHood()} />}
+      {hood && <Hood tab={route.tab} onTab={showHood} paused={about} />}
+      {!hood && !session && <Start mobile={MOBILE} loading={loading} error={error} onLoad={load} onHood={() => showHood()} />}
       {session && (
-        <div class="split" hidden={route.hood}>
+        <div class="split" hidden={hood}>
           <ChatPane session={session} onExplain={showHood} />
           <ContextPane session={session} onExplain={showHood} />
         </div>

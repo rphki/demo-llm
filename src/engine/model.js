@@ -1,6 +1,7 @@
 import { MAX_ANSWER, SAMPLING } from '../config.js';
+import { t } from '../i18n/index.js';
 
-/** Das echte Modell. Gleiche Schnittstelle wie createDemoModel in demo.js. */
+/** Das Modell. In den Tests steht dafür tests/fixtures/model.js mit derselben Schnittstelle. */
 export function createModel({ onProgress }) {
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   const open = new Map();
@@ -16,7 +17,7 @@ export function createModel({ onProgress }) {
     else call.reject(Object.assign(new Error(data.message), { name: data.name }));
   };
   worker.onerror = (e) => {
-    const error = new Error(e.message || 'Der Modell-Thread ist abgestürzt.');
+    const error = new Error(e.message || t.errorCrash);
     open.forEach((c) => c.reject(error));
     open.clear();
   };
@@ -28,7 +29,6 @@ export function createModel({ onProgress }) {
     });
 
   return {
-    demo: false,
     load: (id) => send('load', { id }),
     count: (texts) => send('count', { texts }),
     generate: ({ prompt }, onText) => send('generate', { prompt, params: { ...SAMPLING, max_tokens: MAX_ANSWER } }, onText),

@@ -2,15 +2,8 @@ import { MODEL_ID, MODEL_ID_F32 } from '../config.js';
 
 const NEEDED_BYTES = 1.3e9;
 
-/** @param {{ua: string, touch: number, width: number, height: number}} d */
-export function deviceKind({ ua, touch, width, height }) {
-  const small = Math.min(width, height) < 600;
-  if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && (/Mobile/.test(ua) || small))) return 'phone';
-  if (/Android/.test(ua)) return 'android-tablet';
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'ipad';
-  if (/Linux|X11/.test(ua) && !/CrOS/.test(ua)) return 'linux';
-  return 'computer';
-}
+/** Nur Desktop-Rechner. iPads geben sich als Mac aus, haben aber einen Bildschirm für mehrere Finger. */
+export const isMobile = ({ userAgent: ua, maxTouchPoints }) => /iPhone|iPad|iPod|Android|Mobile/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1);
 
 async function freeBytes() {
   try {
@@ -23,17 +16,15 @@ async function freeBytes() {
 
 /**
  * Prüft das Gerät, bevor etwas heruntergeladen wird.
- * @returns {Promise<{kind: string, can: boolean, reason?: string, modelId?: string, cached?: boolean, space?: boolean | null}>}
+ * @returns {Promise<{can: boolean, reason?: string, modelId?: string, cached?: boolean, space?: boolean | null}>}
  */
 export async function checkDevice() {
-  const kind = deviceKind({ ua: navigator.userAgent, touch: navigator.maxTouchPoints, width: screen.width, height: screen.height });
-  if (kind === 'phone' || kind === 'android-tablet') return { kind, can: false, reason: kind };
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
-  if (!adapter) return { kind, can: false, reason: kind === 'linux' ? 'linux' : 'no-gpu' };
+  if (!adapter) return { can: false, reason: /Linux/.test(navigator.userAgent) ? 'linux' : 'no-gpu' };
   const modelId = adapter.features.has('shader-f16') ? MODEL_ID : MODEL_ID_F32;
   const cached = await isCached(modelId);
   const free = await freeBytes();
-  return { kind, can: true, modelId, cached, space: cached || free === null ? true : free > NEEDED_BYTES };
+  return { can: true, modelId, cached, space: cached || free === null ? true : free > NEEDED_BYTES };
 }
 
 const LOADED = 'model-loaded';

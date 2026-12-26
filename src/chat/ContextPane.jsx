@@ -1,15 +1,13 @@
 import { CONTEXT_SIZE } from '../config.js';
-import { KINDS } from '../engine/context.js';
+import { num, t } from '../i18n/index.js';
 import { ICONS, Icon, Spinner } from '../ui/bits.jsx';
 
-const num = (n) => n.toLocaleString('de-DE');
 const total = (parts) => parts.reduce((n, p) => n + p.tokens, 0);
 const byKind = (parts) =>
-  Object.keys(KINDS)
+  Object.keys(t.kinds)
     .map((kind) => ({ kind, tokens: total(parts.filter((p) => p.kind === kind)) }))
     .filter((k) => k.tokens);
 const color = (kind) => ({ '--kind': `var(--${kind})` });
-const STEPS = ['Frage', 'Suche', 'Kontext', 'Modell', 'Antwort'];
 const ACTIVE = { search: [1], context: [2], answer: [3, 4] };
 
 export function ContextPane({ session, onExplain }) {
@@ -21,46 +19,47 @@ export function ContextPane({ session, onExplain }) {
   const number = run ? s.records.length + (run.done ? 0 : 1) : s.viewing + 1;
   const hasSearch = session.hasSearch;
   const willSearch = isPreview && hasSearch;
-  const sources = [s.wikipedia && 'Wikipedia', s.searchFolder && s.folder && 'deinem Ordner'].filter(Boolean).join(' und ');
+  const sources = [s.wikipedia && t.sourceNames.wikipedia, s.searchFolder && s.folder && t.sourceNames.folder].filter(Boolean).join(t.sourceNames.and);
 
   return (
-    <section class="pane context" aria-label="Kontext">
+    <section class="pane context" aria-label={t.context}>
       <div class="context-head">
         <div class="line between">
-          <h2>Was das Modell bekommt</h2>
-          <span class="muted">{isPreview ? 'Nächste Anfrage, noch nicht abgeschickt' : `Anfrage ${number}${run ? '' : ', abgeschickt'}`}</span>
+          <h2>{t.contextTitle}</h2>
+          <span class="muted">{isPreview ? t.nextRequestInfo : t.request(number) + (run ? '' : `, ${t.sent}`)}</span>
         </div>
         <div class="line">
-          <ol class="strip" aria-label="Ablauf einer Anfrage">
-            {STEPS.map((name, i) => (
+          <ol class="strip" aria-label={t.stripLabel}>
+            {t.strip.map((name, i) => (
               <li key={name}>
                 <span class={`${run && ACTIVE[run.stage].includes(i) ? 'on' : ''} ${i === 1 && !hasSearch ? 'off' : ''}`}>{name}</span>
-                {i < STEPS.length - 1 && <Icon d={ICONS.next} size={14} box={14} width={1.8} />}
+                {i < t.strip.length - 1 && <Icon d={ICONS.next} size={14} box={14} width={1.8} />}
               </li>
             ))}
           </ol>
           <button type="button" class="link" onClick={() => onExplain(run?.stage === 'answer' ? 'loop' : hasSearch ? 'rag' : 'harness')}>
-            {run?.stage === 'answer' ? 'So entsteht die Antwort' : 'Ablauf als Animation'}
+            {run?.stage === 'answer' ? t.howAnswer : t.asAnimation}
           </button>
         </div>
         <div>
-          <strong class="total">{num(total(parts))}</strong> von {num(CONTEXT_SIZE)} Tokens, das sind {Math.max(1, Math.round((total(parts) / CONTEXT_SIZE) * 100))} % des Kontextfensters
+          <strong class="total">{num(total(parts))}</strong>
+          {t.tokenShare(num(CONTEXT_SIZE), Math.max(1, Math.round((total(parts) / CONTEXT_SIZE) * 100)))}
         </div>
         <Growth session={session} parts={parts} isPreview={isPreview} willSearch={willSearch} />
-        <p>{s.history ? 'Der Verlauf geht jedes Mal komplett mit und wird immer länger.' : 'Der Verlauf ist aus. Das Modell sieht nur die neue Frage.'}</p>
+        <p>{s.history ? t.historyOn : t.historyOff}</p>
         <Dropped dropped={current?.dropped} />
         <div class="legend">
           {byKind(parts).map((k) => (
             <span key={k.kind} style={color(k.kind)}>
               <span aria-hidden="true" class="dot" />
-              {KINDS[k.kind]} {num(k.tokens)}
+              {t.kinds[k.kind]} {num(k.tokens)}
             </span>
           ))}
         </div>
       </div>
       {run && <StepBar session={session} />}
       <Details session={session} parts={parts} isPreview={isPreview} />
-      {willSearch && <p class="ghost">Nach dem Senden sucht die App in {sources}. Die Fundstellen kommen dann hier dazu.</p>}
+      {willSearch && <p class="ghost">{t.comingHits(sources)}</p>}
     </section>
   );
 }
@@ -75,13 +74,13 @@ function Growth({ session, parts, isPreview, willSearch }) {
   const max = Math.max(...rows.map(total));
   const selected = viewing ?? rows.length - 1;
   return (
-    <div role="group" aria-label="Größe des Kontexts je Anfrage" class="growth">
+    <div role="group" aria-label={t.growthLabel} class="growth">
       {shown.map((row, i) => {
         const n = i + offset;
         const next = isPreview && n >= records.length;
-        const name = next ? 'Nächste Anfrage' : `Anfrage ${n + 1}`;
+        const name = next ? t.nextRequest : t.request(n + 1);
         return (
-          <button type="button" key={n} aria-pressed={n === selected} disabled={!!run} aria-label={`${name}: ${num(total(row))} Tokens, Kontext anzeigen`} onClick={() => session.set({ viewing: n < records.length ? n : null })}>
+          <button type="button" key={n} aria-pressed={n === selected} disabled={!!run} aria-label={t.growthButton(name, num(total(row)))} onClick={() => session.set({ viewing: n < records.length ? n : null })}>
             <span class="name">{name}</span>
             <span class="space">
               <span class="stack" style={{ width: Math.max(4, ((willSearch ? 68 : 100) * total(row)) / max) + '%' }}>
@@ -89,7 +88,7 @@ function Growth({ session, parts, isPreview, willSearch }) {
                   <span key={k.kind} style={{ flex: `${k.tokens} 1 0`, background: `var(--${k.kind})` }} />
                 ))}
               </span>
-              {next && willSearch && <span class="coming">+ Fundstellen</span>}
+              {next && willSearch && <span class="coming">{t.plusHits}</span>}
             </span>
             <span class="tokens">{num(total(row))}</span>
           </button>
@@ -97,7 +96,7 @@ function Growth({ session, parts, isPreview, willSearch }) {
       })}
       {!isPreview && !run && (
         <button type="button" class="link" onClick={() => session.set({ viewing: null })}>
-          Nächste Anfrage ansehen
+          {t.showNext}
         </button>
       )}
     </div>
@@ -107,22 +106,22 @@ function Growth({ session, parts, isPreview, willSearch }) {
 function Dropped({ dropped }) {
   if (!dropped) return null;
   const what = [
-    dropped.history && (dropped.history === 1 ? 'die älteste Runde im Verlauf' : `die ältesten ${dropped.history} Runden im Verlauf`),
-    dropped.hits && (dropped.hits === 1 ? 'eine Fundstelle' : `${dropped.hits} Fundstellen`),
-    dropped.file && 'das Ende des Dokuments',
+    dropped.history && t.droppedHistory(dropped.history),
+    dropped.hits && t.droppedHits(dropped.hits),
+    dropped.file && t.droppedFile,
   ].filter(Boolean);
-  return what.length ? <p class="warning">Das Kontextfenster ist voll. Weggelassen: {what.join(', ')}.</p> : null;
+  return what.length ? <p class="warning">{t.dropped(what.join(', '))}</p> : null;
 }
 
 function StepBar({ session }) {
   const { run, history } = session.state;
   if (!run.step) return null;
   const text = {
-    search: 'Die App sucht mit diesen Wörtern. Du kannst sie ändern.',
-    context: 'Genau das geht jetzt an das Modell. Mehr weiß es nicht über das Gespräch.',
-    answer: run.done ? `Das Modell hat geantwortet.${history ? ' Beim nächsten Mal steht die Antwort im Verlauf.' : ' Der Verlauf ist aus, also vergisst es sie sofort.'}` : 'Das Modell schreibt Token für Token.',
+    search: t.stepSearch,
+    context: t.stepContext,
+    answer: run.done ? (history ? t.stepDoneHistory : t.stepDoneForgets) : t.stepWriting,
   }[run.stage];
-  const label = { search: session.withoutSource && !run.busy ? 'Hier abbrechen' : 'Weiter zum Kontext', context: 'An das Modell schicken', answer: 'Fertig' }[run.stage];
+  const label = { search: session.withoutSource && !run.busy ? t.abortHere : t.toContext, context: t.toModel, answer: t.done }[run.stage];
   return (
     <div class="step-bar">
       <p>{text}</p>
@@ -147,8 +146,8 @@ const Block = ({ kind, title, text, tokens, href, isNew }) => (
           title
         )}
       </strong>
-      {isNew && <span class="new">neu</span>}
-      {tokens !== undefined && <span class="muted push">{num(tokens)} Tokens</span>}
+      {isNew && <span class="new">{t.isNew}</span>}
+      {tokens !== undefined && <span class="muted push">{t.tokens(num(tokens))}</span>}
     </div>
     <div class="block-text">{text}</div>
   </div>
@@ -161,11 +160,11 @@ function Details({ session, parts, isPreview }) {
   if (run?.step && run.stage === 'search') {
     return (
       <div class="details">
-        <label for="query">Suchwörter</label>
+        <label for="query">{t.searchWords}</label>
         <input id="query" value={run.query} onInput={(e) => session.typeQuery(e.currentTarget.value)} />
         <p class="muted">{hitInfo(session)}</p>
         {run.hits.map((h) => (
-          <Block key={h.title + h.text} {...h} title={`${KINDS[h.kind]}: ${h.title}`} />
+          <Block key={h.title + h.text} {...h} title={`${t.kinds[h.kind]}: ${h.title}`} />
         ))}
       </div>
     );
@@ -173,7 +172,7 @@ function Details({ session, parts, isPreview }) {
   if (run?.step && run.stage === 'answer') {
     return (
       <div class="details">
-        <Block kind="ink" title="Antwort des Modells" text={run.answer || '…'} tokens={run.answerTokens} />
+        <Block kind="ink" title={t.answer} text={run.answer || '…'} tokens={run.answerTokens} />
       </div>
     );
   }
@@ -181,11 +180,11 @@ function Details({ session, parts, isPreview }) {
   return (
     <>
       <div class="line between details-head">
-        <h3>Der ganze Kontext</h3>
-        <div role="group" aria-label="Darstellung" class="segments">
+        <h3>{t.wholeContext}</h3>
+        <div role="group" aria-label={t.display} class="segments">
           {[
-            ['read', 'Lesbar'],
-            ['source', 'Quelltext'],
+            ['read', t.readable],
+            ['source', t.raw],
           ].map(([id, name]) => (
             <button type="button" key={id} aria-pressed={s.view === id} onClick={() => session.set({ view: id })}>
               {name}
@@ -193,7 +192,7 @@ function Details({ session, parts, isPreview }) {
           ))}
         </div>
       </div>
-      <div class="details" tabIndex={0} role="region" aria-label="Der ganze Kontext">
+      <div class="details" tabIndex={0} role="region" aria-label={t.wholeContext}>
         {s.view === 'read' ? (
           parts.filter((p) => p.kind !== 'tmpl').map((p, i) => <Block key={i} {...p} isNew={p.isNew && showNew} />)
         ) : (
@@ -212,7 +211,7 @@ function Details({ session, parts, isPreview }) {
 
 function hitInfo(session) {
   const { run } = session.state;
-  if (run.busy) return 'Die App sucht …';
-  if (run.hits.length) return `${run.hits.length} ${run.hits.length === 1 ? 'Fundstelle kommt' : 'Fundstellen kommen'} in den Kontext:`;
-  return session.withoutSource ? 'Kein Treffer. „Nur mit Quelle“ ist an, darum fragt der Harness das Modell gar nicht erst.' : 'Kein Treffer. Der Kontext bleibt ohne Suchergebnis.';
+  if (run.busy) return t.searching;
+  if (run.hits.length) return t.hits(run.hits.length);
+  return session.withoutSource ? t.noHitsStop : t.noHits;
 }

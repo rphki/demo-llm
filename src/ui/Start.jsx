@@ -1,22 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { MODEL_NAME } from '../config.js';
 import { checkDevice } from '../engine/device.js';
+import { t } from '../i18n/index.js';
 import { Brand, Logo, Spinner } from './bits.jsx';
 
-const INTRO = 'Du chattest links und liest rechts mit, was das Modell wirklich bekommt. Das Modell läuft auf deinem Computer. Deine Fragen verlassen ihn nur, wenn du die Wikipedia-Suche einschaltest. Dateien aus deinem Ordner bleiben immer bei dir.';
-const TEXTS = {
-  ready: ['Schau einem Sprachmodell beim Arbeiten zu', INTRO],
-  ipad: ['Auf dem iPad ist es ein Versuch', 'Dein iPad bringt die nötige Technik mit. Ob der Arbeitsspeicher für das Modell reicht, zeigt sich erst beim Laden. Lädt sich die Seite dabei von selbst neu, war es zu groß.'],
-  'android-tablet': ['Android-Tablets werden noch nicht unterstützt', 'Auf vielen dieser Geräte bricht das Modell beim Laden ab. Nimm bitte einen Computer mit Chrome, Edge, Safari oder Firefox.'],
-  linux: ['Dein Browser gibt den Grafikchip nicht frei', 'Unter Linux ist die nötige Technik (WebGPU) oft noch abgeschaltet. Probier es mit dem aktuellen Chrome oder auf einem anderen Computer.'],
-  'no-gpu': ['Dein Browser gibt den Grafikchip nicht frei', 'Das Modell braucht WebGPU. Das können aktuelle Versionen von Chrome und Edge, Safari ab macOS 26 und Firefox.'],
-  phone: ['Bitte am Computer öffnen', 'Chat und Kontext stehen nebeneinander. Dafür ist ein Handy zu klein, und das Modell braucht mehr Speicher, als es hat.'],
-};
-
-export function Start({ loading, error, onLoad, onDemo, onHood }) {
+export function Start({ mobile, loading, error, onLoad, onHood }) {
   const [device, setDevice] = useState(null);
-  useEffect(() => void checkDevice().then(setDevice), []);
-  const [title, text] = TEXTS[device?.reason ?? (device?.kind === 'ipad' ? 'ipad' : 'ready')];
+  useEffect(() => void (mobile || checkDevice().then(setDevice)), []);
+  const [title, text] = t.start[mobile ? 'mobile' : (device?.reason ?? 'ready')];
 
   return (
     <div class="start">
@@ -27,26 +18,21 @@ export function Start({ loading, error, onLoad, onDemo, onHood }) {
         </div>
         <h1>{title}</h1>
         <p>{text}</p>
-        {!device && (
+        {!mobile && !device && (
           <p class="waiting muted">
-            <Spinner /> Dein Gerät wird geprüft …
+            <Spinner /> {t.checking}
           </p>
         )}
         {device?.can && (
           <ul class="checks">
             <li>
-              <strong>Browser</strong> geeignet
+              <strong>{t.browser}</strong> {t.suitable}
             </li>
             <li>
-              <strong>Grafikchip</strong> geeignet
+              <strong>{t.gpu}</strong> {t.suitable}
             </li>
-            {device.kind === 'ipad' && (
-              <li>
-                <strong>Arbeitsspeicher</strong> unklar
-              </li>
-            )}
             <li>
-              <strong>Speicherplatz</strong> {device.cached ? 'Modell ist schon geladen' : device.space ? 'reicht aus' : 'wird knapp, das Modell braucht rund 1 GB'}
+              <strong>{t.space}</strong> {device.cached ? t.spaceCached : device.space ? t.spaceOk : t.spaceLow}
             </li>
           </ul>
         )}
@@ -57,31 +43,28 @@ export function Start({ loading, error, onLoad, onDemo, onHood }) {
         )}
         {loading ? (
           <div class="loading">
-            <progress value={loading.progress} max="1" aria-label="Fortschritt beim Laden" />
+            <progress value={loading.progress} max="1" aria-label={t.progressLabel} />
             <p class="muted">
-              {device?.cached ? 'Das Modell startet' : 'Das Modell wird geladen'}, {Math.round(loading.progress * 100)} %. Lass die Seite so lange offen.
+              {t.loading(device?.cached, Math.round(loading.progress * 100))}
             </p>
           </div>
         ) : (
-          device && (
+          device?.can && (
             <div class="start-actions">
-              {device.can && (
-                <button type="button" class="button primary big" onClick={() => onLoad(device)}>
-                  {device.cached ? 'Modell starten' : 'Modell laden (rund 1 GB)'}
-                </button>
-              )}
-              <button type="button" class={`button big ${device.can ? '' : 'primary'}`} onClick={onDemo}>
-                Beispiel ohne Modell ansehen
+              <button type="button" class="button primary big" onClick={() => onLoad(device)}>
+                {device.cached ? t.startModel : t.loadModel}
               </button>
             </div>
           )
         )}
-        {device?.can && !device.cached && !loading && <p class="muted small">Den Download gibt es nur beim ersten Mal, am besten im WLAN. {MODEL_NAME} kommt von Hugging Face und bleibt danach im Browser gespeichert.</p>}
-        <p class="small">
-          <button type="button" class="link" onClick={onHood}>
-            Erst mal unter die Haube schauen
-          </button>
-        </p>
+        {device?.can && !device.cached && !loading && <p class="muted small">{t.downloadNote(MODEL_NAME)}</p>}
+        {!mobile && (
+          <p class="small">
+            <button type="button" class="link" onClick={onHood}>
+              {t.hoodFirst}
+            </button>
+          </p>
+        )}
       </main>
     </div>
   );

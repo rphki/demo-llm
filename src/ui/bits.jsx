@@ -35,7 +35,6 @@ export const ICONS = {
   clip: 'M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9',
   down: 'M2 4.5l5 5 5-5',
   next: 'M1 6h11M8 2l4 4-4 4',
-  contrast: 'M8.5 1.5a7 7 0 1 0 0 14zM8.5 1.5a7 7 0 0 1 0 14',
 };
 
 export const Switch = ({ on, onChange, children, disabled }) => (
@@ -49,4 +48,17 @@ export const Spinner = ({ size = 18 }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 74 74" fill="none" stroke="var(--cta)" stroke-width="9" stroke-linecap="round" class="spinner">
     <path d="M65 37A28 28 0 1 1 37 9" />
   </svg>
+);
+
+// Fünf Blautöne, scheinbar zufällig verteilt, aber bei jedem Zeichnen gleich.
+const BLUES = ['#1e40af', '#2563eb', '#4f8ff7', '#7db4ff', '#b6d4ff'];
+const mix = (i, prime, size) => ((i + 1) * prime) % size;
+
+/** Kleine blaue Quadrate, die flackern, solange das Modell rechnet. */
+export const Sparks = ({ on, cols, rows, size = 7 }) => (
+  <span aria-hidden="true" class={`sparks ${on ? 'on' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${Math.max(2, Math.round(size / 4))}px` }}>
+    {Array.from({ length: cols * rows }, (_, i) => (
+      <i key={i} style={{ background: BLUES[mix(i, 7919, 101) % 5], animationDuration: `${0.45 + mix(i, 6007, 83) / 95}s`, animationDelay: `-${mix(i, 4793, 97) / 60}s` }} />
+    ))}
+  </span>
 );

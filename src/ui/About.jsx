@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { APP_NAME, REPO_URL, VERSION } from '../config.js';
+import { t } from '../i18n/index.js';
 import { Logo } from './bits.jsx';
 import photo from './raphael-kirchner.webp';
 
@@ -7,48 +8,49 @@ export function About({ onClose }) {
   const dialog = useRef();
   useEffect(() => dialog.current.showModal(), []);
   return (
-    <dialog ref={dialog} class="about" aria-label={`Über ${APP_NAME}`} onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
+    <dialog ref={dialog} class="about" aria-label={t.aboutApp(APP_NAME)} onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
       <div>
         <div class="about-head">
           <div>
             <h2>{APP_NAME}</h2>
-            <p class="muted">Version {VERSION}</p>
+            <p class="muted">{t.version} {VERSION}</p>
           </div>
           <Logo size={92} />
         </div>
         <p lang="en">
           Copyright 2026 Raphael Kirchner
           <br />
-          Licence: Apache-2.0 • Icon &amp; photo: all rights reserved
+          Code: Apache-2.0 • Content: CC BY-SA 4.0
           <br />
-          Powered by WebLLM and Qwen3
+          Icon &amp; photo: all rights reserved
+          <br />
+          Powered by{' '}
+          <a href="licenses.txt" target="_blank">
+            open source software
+          </a>
         </p>
         <p>
-          Zeigt, was ein Sprachmodell wirklich bekommt
+          {t.tagline[0]}
           <br />
-          und wie daraus eine Antwort wird.
+          {t.tagline[1]}
         </p>
         <p>
           <a href={REPO_URL} target="_blank" rel="noopener">
-            Quellcode
-          </a>
-          {' · '}
-          <a href="licenses.txt" target="_blank">
-            Lizenzen der Bausteine
+            {REPO_URL.replace('https://', '')}
           </a>
         </p>
         <div class="about-foot">
           <div>
             <p>
-              Mit KI-Agenten gebaut. Wie das geht, zeige ich
+              {t.workshops[0]}
               <br />
-              in meinen Workshops:{' '}
+              {t.workshops[1]}{' '}
               <a href="https://rphki.com" target="_blank" rel="noopener">
                 rphki.com
               </a>
             </p>
             <p>
-              Beratung für Software- und KI-Projekte:
+              {t.consulting}
               <br />
               <a href="https://customwebcode.com" target="_blank" rel="noopener">
                 customwebcode.com

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TEXT_TYPES, allowFolder, canLinkFolder, forgetFolder, linkFolder, readDocument, readLinkedFolder, readPickedFolder, savedFolder } from '../engine/files.js';
-import { EXAMPLES, PROMPTS, SAMPLE_FOLDER } from '../sample/index.js';
-import { ICONS, Icon, Spinner, Switch } from '../ui/bits.jsx';
+import { t } from '../i18n/index.js';
+import { samples } from '../sample/index.js';
+import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
 
 const Help = ({ label, onClick }) => (
   <button type="button" class="help" title={label} aria-label={label} onClick={onClick}>
@@ -15,14 +16,14 @@ export function ChatPane({ session, onExplain }) {
   const toggle = (key) => (value) => session.change({ [key]: value });
 
   return (
-    <section class="pane chat" aria-label="Chat">
+    <section class="pane chat" aria-label={t.chat}>
       <div class="chat-head">
         <div class="line">
-          <h2>Chat</h2>
-          <label for="prompt">System-Prompt</label>
+          <h2>{t.chat}</h2>
+          <label for="prompt">{t.systemPrompt}</label>
           <span class="select">
             <select id="prompt" value={s.promptId} disabled={locked} onChange={(e) => session.pickPrompt(e.currentTarget.value)}>
-              {PROMPTS.map((p) => (
+              {samples().prompts.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
@@ -32,34 +33,34 @@ export function ChatPane({ session, onExplain }) {
           </span>
           {s.promptId !== 'none' && (
             <button type="button" class="link" onClick={() => session.set({ editing: !s.editing })}>
-              {s.editing ? 'Fertig' : 'Bearbeiten'}
+              {s.editing ? t.done : t.edit}
             </button>
           )}
           <button type="button" class="link push" onClick={() => session.reset()}>
-            Neuer Chat
+            {t.newChat}
           </button>
         </div>
         {s.editing && s.promptId !== 'none' && (
-          <textarea class="prompt-edit" aria-label="System-Prompt bearbeiten" rows="3" maxLength={2000} disabled={locked} value={s.system} onInput={(e) => session.change({ system: e.currentTarget.value })} />
+          <textarea class="prompt-edit" aria-label={t.editPrompt} rows="3" maxLength={2000} disabled={locked} value={s.system} onInput={(e) => session.change({ system: e.currentTarget.value })} />
         )}
         <div class="line switches">
           <Switch on={s.wikipedia} onChange={toggle('wikipedia')} disabled={locked}>
-            Wikipedia
+            {t.wikipedia}
           </Switch>
           <Switch on={s.history} onChange={toggle('history')} disabled={locked}>
-            Verlauf
+            {t.history}
           </Switch>
           <span class="with-help">
             <Switch on={s.grounding} onChange={toggle('grounding')} disabled={locked}>
-              Nur mit Quelle
+              {t.grounding}
             </Switch>
-            <Help label="Was ist Grounding?" onClick={() => onExplain('grounding')} />
+            <Help label={t.groundingHelp} onClick={() => onExplain('grounding')} />
           </span>
           <span class="with-help">
             <Switch on={s.spotlighting} onChange={toggle('spotlighting')} disabled={locked}>
-              Fremdes markieren
+              {t.spotlighting}
             </Switch>
-            <Help label="Was ist Spotlighting?" onClick={() => onExplain('spotlighting')} />
+            <Help label={t.spotlightingHelp} onClick={() => onExplain('spotlighting')} />
           </span>
         </div>
       </div>
@@ -73,8 +74,8 @@ export function ChatPane({ session, onExplain }) {
           </p>
         )}
         <div class="examples">
-          {EXAMPLES.map((e) => (
-            <button type="button" key={e.q} disabled={locked} onClick={() => session.pickExample(e)}>
+          {samples().examples.map((e) => (
+            <button type="button" key={e.id} disabled={locked} onClick={() => session.pickExample(e)}>
               {e.q}
             </button>
           ))}
@@ -82,9 +83,9 @@ export function ChatPane({ session, onExplain }) {
         <Question session={session} />
         <div class="line">
           <Switch on={s.step} onChange={toggle('step')} disabled={locked}>
-            Schritt für Schritt
+            {t.stepByStep}
           </Switch>
-          <span class="muted">{s.step ? 'Nach dem Senden hält die App vor jedem Schritt an.' : 'Die Antwort kommt sofort, ohne Zwischenstopps.'}</span>
+          <span class="muted">{s.step ? t.stepOn : t.stepOff}</span>
         </div>
       </div>
     </section>
@@ -95,9 +96,9 @@ function Messages({ session }) {
   const { messages, run } = session.state;
   // column-reverse hält die Ansicht beim neuesten Beitrag.
   return (
-    <div class="messages" tabIndex={0} role="log" aria-label="Gespräch">
+    <div class="messages" tabIndex={0} role="log" aria-label={t.conversation}>
       <div>
-        {!messages.length && <p class="muted">Stell eine Frage oder nimm eines der Beispiele unten. Rechts siehst du, was daraus für das Modell wird.</p>}
+        {!messages.length && <p class="muted">{t.empty}</p>}
         {messages.map((m, i) => (
           <div key={i} class={`message ${m.role}`}>
             {m.text}
@@ -109,11 +110,11 @@ function Messages({ session }) {
             {run.stage === 'answer' && run.answer}
             {run.busy ? (
               <div class="meta waiting">
-                <Spinner />
-                {run.stage === 'answer' ? 'Das Modell schreibt …' : run.stage === 'search' && session.hasSearch ? 'Die App sucht …' : 'Die App stellt den Kontext zusammen …'}
+                {run.stage === 'answer' ? <Sparks on cols={7} rows={3} /> : <Spinner />}
+                {run.stage === 'answer' ? t.writing : run.stage === 'search' && session.hasSearch ? t.searching : t.preparing}
               </div>
             ) : (
-              <div class="meta">Rechts geht es Schritt für Schritt weiter.</div>
+              <div class="meta">{t.continueRight}</div>
             )}
           </div>
         )}
@@ -150,15 +151,15 @@ function Question({ session }) {
         {s.attachment && (
           <div class="attachment">
             <strong>{s.attachment.name}</strong>
-            <span class="muted">geht immer ganz mit</span>
-            <button type="button" disabled={locked} aria-label="Dokument entfernen" onClick={() => session.change({ attachment: null })}>
+            <span class="muted">{t.attachment}</span>
+            <button type="button" disabled={locked} aria-label={t.removeDocument} onClick={() => session.change({ attachment: null })}>
               ×
             </button>
           </div>
         )}
         <textarea
-          aria-label="Deine Frage"
-          placeholder="Frag etwas"
+          aria-label={t.question}
+          placeholder={t.placeholder}
           rows="3"
           maxLength={2000}
           value={s.draft}
@@ -173,18 +174,18 @@ function Question({ session }) {
         />
         <div class="line">
           <input ref={filePicker} type="file" accept={TEXT_TYPES.join(',')} hidden onChange={attach} />
-          <button type="button" class="button small-button" disabled={locked || !!s.attachment} title="Ein Textdokument anhängen" onClick={() => filePicker.current.click()}>
+          <button type="button" class="button small-button" disabled={locked || !!s.attachment} title={t.attachTitle} onClick={() => filePicker.current.click()}>
             <Icon d={ICONS.clip} size={18} box={24} width={2} />
-            Dokument
+            {t.attach}
           </button>
-          <span class="muted small grow">{s.attachment ? 'Mehr als eins geht nicht' : 'Eins, nur Text (.txt, .md, .json, .csv)'}</span>
+          <span class="muted small grow">{s.attachment ? t.attachFull : t.attachOne}</span>
           {answering ? (
             <button type="button" class="button small-button" onClick={() => session.stop()}>
-              Anhalten
+              {t.stop}
             </button>
           ) : (
             <button type="submit" class="button primary small-button" disabled={locked || !s.draft.trim()}>
-              Senden
+              {t.send}
             </button>
           )}
         </div>
@@ -226,7 +227,7 @@ function Folder({ session }) {
     try {
       await action();
     } catch {
-      session.set({ error: 'Der Ordner lässt sich nicht lesen.' });
+      session.set({ error: t.folderUnreadable });
     }
   };
   const pick = run(async () => (canLinkFolder() ? use(await linkFolder()) : picker.current.click()));
@@ -242,21 +243,21 @@ function Folder({ session }) {
   });
 
   const count = folder?.files.length ?? 0;
-  const hint = !folder ? 'zum Durchsuchen' : [`${count} ${count === 1 ? 'Datei' : 'Dateien'}`, folder.skipped && `${folder.skipped} übersprungen`, !s.searchFolder && 'ausgeschaltet'].filter(Boolean).join(', ');
+  const hint = !folder ? t.toSearch : [t.files(count), folder.skipped && t.skipped(folder.skipped), !s.searchFolder && t.switchedOff].filter(Boolean).join(', ');
 
   return (
     <div class="folder" ref={bar}>
       <button type="button" class="folder-name" aria-expanded={open} disabled={locked} onClick={() => setOpen(!open)}>
         <Icon d={ICONS.folder} />
-        <strong>{folder ? folder.name : 'Ordner hinzufügen'}</strong>
+        <strong>{folder ? folder.name : t.addFolder}</strong>
         <Icon d={ICONS.down} size={12} box={14} width={2} />
       </button>
-      <span class="muted grow" title={folder?.skipped ? 'Übersprungen: andere Formate, Dateien über 1 MB und alles ab der 200. Datei' : undefined}>
+      <span class="muted grow" title={folder?.skipped ? t.skippedTitle : undefined}>
         {hint}
       </span>
       {folder && (
         <Switch on={s.searchFolder} onChange={(searchFolder) => session.change({ searchFolder })} disabled={locked}>
-          Durchsuchen
+          {t.searchFolder}
         </Switch>
       )}
       <input ref={picker} type="file" webkitdirectory multiple hidden onChange={async (e) => use(await readPickedFolder(e.currentTarget.files))} />
@@ -264,20 +265,20 @@ function Folder({ session }) {
         <div class="menu">
           {saved && (
             <button type="button" onClick={reconnect}>
-              „{saved.name}“ wieder verbinden
+              {t.reconnect(saved.name)}
             </button>
           )}
           <button type="button" onClick={pick}>
-            {folder ? 'Anderen Ordner wählen' : 'Ordner wählen'}
+            {folder ? t.otherFolder : t.pickFolder}
           </button>
           {!folder?.sample && (
-            <button type="button" onClick={run(async () => use(SAMPLE_FOLDER))}>
-              Beispielordner nehmen
+            <button type="button" onClick={run(async () => use(samples().folder))}>
+              {t.sampleFolder}
             </button>
           )}
           {folder && (
             <button type="button" onClick={remove}>
-              Ordner entfernen
+              {t.removeFolder}
             </button>
           )}
         </div>

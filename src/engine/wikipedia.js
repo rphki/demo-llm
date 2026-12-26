@@ -1,4 +1,5 @@
-const API = 'https://de.wikipedia.org/w/api.php';
+import { lang } from '../i18n/index.js';
+
 const MAX_EXTRACT = 700;
 
 function shorten(text) {
@@ -25,8 +26,8 @@ async function request(srsearch, limit, signal) {
     exlimit: 'max',
     inprop: 'url',
   });
-  const res = await fetch(`${API}?${params}`, { signal });
-  if (!res.ok) throw new Error(`Wikipedia antwortet mit ${res.status}`);
+  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params}`, { signal });
+  if (!res.ok) throw new Error(`Wikipedia answered with ${res.status}`);
   const data = await res.json();
   if (data.error) throw new Error(data.error.info);
   return (data.query?.pages ?? [])

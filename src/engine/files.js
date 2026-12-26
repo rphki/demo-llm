@@ -1,10 +1,12 @@
 // Eigener Ordner und angehängtes Dokument. Beides wird nur gelesen und bleibt auf dem Gerät.
+import { t } from '../i18n/index.js';
+
 export const TEXT_TYPES = ['.md', '.markdown', '.txt', '.json', '.csv'];
 const MAX_FILES = 200;
 const MAX_BYTES = 1024 * 1024;
 
 export const canLinkFolder = () => 'showDirectoryPicker' in window;
-const isText = (name) => TEXT_TYPES.some((t) => name.toLowerCase().endsWith(t));
+const isText = (name) => TEXT_TYPES.some((type) => name.toLowerCase().endsWith(type));
 
 /** Liest Textdateien und zählt, was übersprungen wurde. */
 async function readAll(entries) {
@@ -19,7 +21,7 @@ async function readAll(entries) {
     if (file.size > MAX_BYTES) skipped++;
     else files.push({ name, text: await file.text() });
   }
-  files.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  files.sort((a, b) => a.name.localeCompare(b.name, t.locale));
   return { files, skipped };
 }
 
@@ -53,14 +55,14 @@ export async function readPickedFolder(fileList) {
   if (!list.length) return null;
   const [root] = list[0].webkitRelativePath.split('/');
   const entries = list.map((f) => ({ name: f.webkitRelativePath.split('/').slice(1).join('/') || f.name, getFile: async () => f }));
-  return { name: root || 'Dateien', ...(await readAll(entries)) };
+  return { name: root, ...(await readAll(entries)) };
 }
 
 export async function readDocument(file) {
-  if (!isText(file.name)) throw new Error(`Das geht nur mit Text: ${TEXT_TYPES.join(', ')}`);
-  if (file.size > MAX_BYTES) throw new Error('Das Dokument ist zu groß, höchstens 1 MB.');
+  if (!isText(file.name)) throw new Error(t.onlyText(TEXT_TYPES.join(', ')));
+  if (file.size > MAX_BYTES) throw new Error(t.documentTooBig);
   const text = (await file.text()).trim();
-  if (!text) throw new Error('Das Dokument ist leer.');
+  if (!text) throw new Error(t.documentEmpty);
   return { name: file.name, text };
 }
 

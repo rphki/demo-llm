@@ -1,14 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../src/chat/session.js';
-import { createDemoModel, demoWikipedia } from '../../src/engine/demo.js';
-import { NO_SOURCE } from '../../src/engine/context.js';
-import { deviceKind } from '../../src/engine/device.js';
-import { EXAMPLES } from '../../src/sample/index.js';
+import { isMobile } from '../../src/engine/device.js';
+import { setLang, t } from '../../src/i18n/index.js';
+import { samples } from '../../src/sample/index.js';
+import { createTestModel, testWikipedia } from '../fixtures/model.js';
+
+const EXAMPLES = samples().examples;
+afterEach(() => setLang('de'));
 
 function start(over = {}) {
-  const model = createDemoModel({ delay: 0 });
+  const model = createTestModel({ delay: 0 });
   vi.spyOn(model, 'generate');
-  const session = new Session({ model, searchWikipedia: demoWikipedia, ...over });
+  const session = new Session({ model, searchWikipedia: testWikipedia, ...over });
   session.change({ step: false });
   const ask = async (example, more) => {
     session.pickExample(example);
@@ -34,7 +37,7 @@ describe('Session', () => {
   });
   it('fragt mit „Nur mit Quelle“ das Modell nicht, wenn nichts gefunden wurde', async () => {
     const { session, model, ask } = start();
-    expect(await ask(EXAMPLES[3], { grounding: true })).toMatchObject({ text: NO_SOURCE, fromHarness: true });
+    expect(await ask(EXAMPLES[3], { grounding: true })).toMatchObject({ text: t.noSource, fromHarness: true });
     expect(model.generate).not.toHaveBeenCalled();
     expect(session.state.records).toHaveLength(0);
   });
@@ -76,6 +79,17 @@ describe('Session', () => {
     await ask(EXAMPLES[2]);
     expect(session.state).toMatchObject({ draft: EXAMPLES[2].q, messages: [], run: null, error: 'Gerät verloren' });
   });
+  it('wechselt mit der Sprache die Beispiele, aber nichts Eigenes', async () => {
+    const { session } = start();
+    session.pickExample(EXAMPLES[5]);
+    session.setLanguage('en');
+    expect(session.state).toMatchObject({ draft: 'What do the minutes say?', attachment: { name: 'minutes.md' }, folder: { name: 'office-notes' } });
+    expect(session.state.system).toContain('You are');
+    const own = { draft: 'My question', system: 'Be kind.', attachment: { name: 'a.txt', text: 'a' }, folder: { name: 'mine', files: [] } };
+    session.change(own);
+    session.setLanguage('de');
+    expect(session.state).toMatchObject(own);
+  });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();
     session.pickExample(EXAMPLES[0]);
@@ -86,15 +100,14 @@ describe('Session', () => {
   });
 });
 
-describe('deviceKind', () => {
-  const kind = (ua, touch = 0, width = 1440, height = 900) => deviceKind({ ua, touch, width, height });
-  it('erkennt die Geräte', () => {
-    expect(kind('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe('computer');
-    expect(kind('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5, 820, 1180)).toBe('ipad');
-    expect(kind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10)).toBe('computer');
-    expect(kind('Mozilla/5.0 (X11; Linux x86_64)')).toBe('linux');
-    expect(kind('Mozilla/5.0 (Linux; Android 15; Pixel) Mobile', 5, 412, 915)).toBe('phone');
-    expect(kind('Mozilla/5.0 (Linux; Android 15; SM-X710)', 5, 800, 1280)).toBe('android-tablet');
-    expect(kind('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)', 5, 390, 844)).toBe('phone');
+describe('isMobile', () => {
+  const mobile = (userAgent, maxTouchPoints = 0) => isMobile({ userAgent, maxTouchPoints });
+  it('lässt nur Desktop-Rechner zu', () => {
+    expect(mobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe(false);
+    expect(mobile('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10)).toBe(false);
+    expect(mobile('Mozilla/5.0 (X11; Linux x86_64)')).toBe(false);
+    expect(mobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(true);
+    expect(mobile('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)', 5)).toBe(true);
+    expect(mobile('Mozilla/5.0 (Linux; Android 15; SM-X710)', 5)).toBe(true);
   });
 });

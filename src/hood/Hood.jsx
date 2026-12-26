@@ -1,28 +1,35 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { FLOWS, LOOP_CAPTIONS, PICKS, ROUNDS, START_TOKENS } from './flows.js';
+import { t } from '../i18n/index.js';
+import { Sparks } from '../ui/bits.jsx';
+import badge from './cc-by-sa.svg';
+import { FLOWS } from './flows.js';
 
-export const TABS = [
-  ['loop', 'Token für Token'],
-  ['harness', 'Der Harness'],
-  ['rag', 'RAG'],
-  ['tools', 'Werkzeuge'],
-  ['grounding', 'Grounding'],
-  ['spotlighting', 'Spotlighting'],
-];
 const STAGE_WIDTH = 1096;
 const LOOP_PHASES = 5;
+const WORD_MS = 420;
+const FIRST_WORD_MS = 1000;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const stepCount = (tab) => (tab === 'loop' ? ROUNDS.length * LOOP_PHASES - 1 : FLOWS[tab].steps.length);
+const stepCount = (tab) => (tab === 'loop' ? t.animations.loop.rounds.length * LOOP_PHASES - 1 : FLOWS[tab].steps.length);
 
-/** So lange bleibt ein Schritt stehen, in Millisekunden. */
+function caption(tab, at) {
+  if (tab !== 'loop') return t.animations[tab].steps[at];
+  const { steps, rounds, picks, pickOther, pickStop } = t.animations.loop;
+  const phase = at % LOOP_PHASES;
+  const round = Math.floor(at / LOOP_PHASES);
+  const [head, text] = steps[phase];
+  if (phase !== 3) return [head, text];
+  return [head, round === rounds.length - 1 ? pickStop : picks[round] ? pickOther : text];
+}
+
+/** So lange bleibt ein Schritt stehen, in Millisekunden: Zeit zum Lesen und für die Antwort Wort für Wort. */
 function duration(tab, at) {
   const last = at === stepCount(tab) - 1;
-  if (tab === 'loop') return (at % LOOP_PHASES === 2 ? 1700 : 1900) * (at >= 10 ? 0.75 : 1) + (last ? 2500 : 0);
-  const step = FLOWS[tab].steps[at];
-  if (step.long) return 7000;
-  const base = step.spin === 'm' ? 3400 : step.spin ? 2800 : step.caption[1] ? 3400 : 2700;
-  return base + (last ? 2000 : 0);
+  if (tab === 'loop') return (at >= 2 * LOOP_PHASES ? 1500 : 2300) + (last ? 2500 : 0);
+  const [head, text = '', says = ''] = caption(tab, at);
+  const reading = 1600 + (head.length + text.length) * 32;
+  const writing = says ? FIRST_WORD_MS + says.split(' ').length * WORD_MS + 1500 : 0;
+  return Math.max(reading, writing) + (last ? 2000 : 0);
 }
 
 export function Hood({ tab, onTab, paused }) {
@@ -32,7 +39,7 @@ export function Hood({ tab, onTab, paused }) {
   const [playing, setPlaying] = useState(!calm());
   const go = (next) => {
     setAt(next);
-    setTurn((t) => t + 1);
+    setTurn((n) => n + 1);
   };
   const safeAt = Math.min(at, stepCount(tab) - 1);
 
@@ -46,15 +53,15 @@ export function Hood({ tab, onTab, paused }) {
     return () => clearTimeout(timer);
   }, [playing, paused, tab, safeAt, turn]);
 
-  const flow = FLOWS[tab];
+  const { title, intro } = t.animations[tab];
   const [head, text] = caption(tab, safeAt);
   const suffix = turn % 2 ? 'a' : 'b';
   return (
     <main class="hood">
       <div class="hood-inner">
         <div class="hood-bar">
-          <div role="group" aria-label="Animation wählen" class="hood-tabs">
-            {TABS.map(([id, name]) => (
+          <div role="group" aria-label={t.pickAnimation} class="hood-tabs">
+            {Object.entries(t.tabs).map(([id, name]) => (
               <button type="button" key={id} aria-pressed={id === tab} onClick={() => (id === tab ? go(0) : onTab(id))} class="tab">
                 {name}
               </button>
@@ -62,7 +69,7 @@ export function Hood({ tab, onTab, paused }) {
           </div>
           <div class="hood-controls">
             <button type="button" class="button primary play" onClick={() => setPlaying(!playing)}>
-              {playing ? 'Anhalten' : 'Abspielen'}
+              {playing ? t.pause : t.play}
             </button>
             <button
               type="button"
@@ -72,33 +79,30 @@ export function Hood({ tab, onTab, paused }) {
                 go((safeAt + 1) % stepCount(tab));
               }}
             >
-              Ein Schritt
+              {t.oneStep}
             </button>
             <button type="button" class="button" onClick={() => go(0)}>
-              Von vorn
+              {t.restart}
             </button>
           </div>
         </div>
         <div class="hood-title">
-          <h2>{flow ? flow.title : 'Wie aus einem Wort ein ganzer Text wird'}</h2>
-          <span class="muted">{flow ? flow.intro : 'Immer nur das nächste Token, immer wieder.'}</span>
+          <h2>{title}</h2>
+          <span class="muted">{intro}</span>
         </div>
         <p class="caption" aria-live={playing ? 'off' : 'polite'}>
           <strong>{head}</strong> {text}
         </p>
-        <Stage height={flow ? 486 : 424}>{flow ? <Flow flow={flow} tab={tab} at={safeAt} suffix={suffix} /> : <Loop at={safeAt} suffix={suffix} />}</Stage>
+        <Stage height={tab === 'loop' ? 424 : 486}>{tab === 'loop' ? <Loop at={safeAt} suffix={suffix} /> : <Flow tab={tab} at={safeAt} suffix={suffix} />}</Stage>
+        <p class="copyright">
+          Copyright 2026 Raphael Kirchner
+          <a href={t.licenseUrl} target="_blank" rel="noopener license" title={t.licenseTitle}>
+            <img src={badge} alt="CC BY-SA 4.0" width="88" height="31" />
+          </a>
+        </p>
       </div>
     </main>
   );
-}
-
-function caption(tab, at) {
-  if (tab !== 'loop') return FLOWS[tab].steps[at].caption;
-  const phase = at % LOOP_PHASES;
-  if (phase !== 3) return LOOP_CAPTIONS[phase];
-  const round = Math.floor(at / LOOP_PHASES);
-  if (round === ROUNDS.length - 1) return ['Eins davon wird ausgewählt.', 'Auch das Ende ist eine Vorhersage: Bei [Stopp] hört das Programm auf.'];
-  return ['Eins davon wird ausgewählt.', PICKS[round] ? 'Hier ist es nicht das wahrscheinlichste. Ein bisschen Zufall ist Absicht.' : 'Meistens das wahrscheinlichste, aber nicht immer.'];
 }
 
 /** Die Bühne hat feste Maße und wird auf schmalen Fenstern verkleinert. */
@@ -121,8 +125,8 @@ function Stage({ height, children }) {
 
 // Bausteine der Bühne
 
-const Box = ({ on, x, y, w, h, style, children }) => (
-  <div class={`node ${on ? 'on' : ''}`} style={{ left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', ...style }}>
+const Box = ({ on, x, y, w, h, class: cls = '', children }) => (
+  <div class={`node ${cls} ${on ? 'on' : ''}`} style={{ left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }}>
     {children}
   </div>
 );
@@ -135,185 +139,146 @@ const Arrow = ({ x, y, turn = 0, on }) => (
   </svg>
 );
 
-const Wheel = ({ on, size }) => (
-  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 74 74" fill="none" stroke={on ? 'var(--cta)' : 'var(--tmpl)'} stroke-width="8" stroke-linecap="round" class={`wheel ${on ? 'on' : ''}`}>
-    <path d="M65 37A28 28 0 1 1 37 9" />
-  </svg>
-);
+const appear = (suffix, ms) => ({ animation: `show-${suffix} .25s ${ms}ms both` });
 
-/** Ein Textstück wandert von einem Punkt über einen Zwischenpunkt zum Ziel. */
-function Flying({ from, to, via, ms = 1800, scale = [1, 1, 1], suffix, style, class: cls = '', children }) {
-  const mid = via ?? [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-  const px = (n) => n + 'px';
-  return (
-    <div
-      aria-hidden="true"
-      class={`flying ${cls}`}
-      style={{
-        '--x0': px(from[0]), '--y0': px(from[1]), '--xm': px(mid[0]), '--ym': px(mid[1]), '--x1': px(to[0]), '--y1': px(to[1]),
-        '--s0': scale[0], '--sm': scale[1], '--s1': scale[2],
-        animation: `fly-${suffix} ${ms}ms ease-in-out both`,
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
+/** Text, der Wort für Wort erscheint. */
+const Words = ({ text, suffix, writing }) =>
+  text.split(' ').map((word, i) => (
+    <span key={i} style={writing ? appear(suffix, FIRST_WORD_MS + i * WORD_MS) : {}}>
+      {word}{' '}
+    </span>
+  ));
 
 // Token für Token
 
-const chipWidth = (t) => Math.round(t.length * 13.3 + 32);
-const chipStyle = (t) => ({ width: chipWidth(t) + 'px' });
-const appear = (suffix, ms) => ({ animation: `show-${suffix} .25s ${ms}ms both` });
+const Chip = ({ text, fresh, style }) => (
+  <span class={`chip ${fresh ? 'new' : ''}`} style={{ width: Math.round(text.length * 13.3 + 32) + 'px', ...style }}>
+    {text}
+  </span>
+);
 
 function Loop({ at, suffix }) {
+  const texts = t.animations.loop;
   const round = Math.floor(at / LOOP_PHASES);
   const phase = at % LOOP_PHASES;
-  const options = ROUNDS[round];
-  const pick = PICKS[round];
-  const chosen = options[pick][0];
-  const tokens = [...START_TOKENS, ...ROUNDS.slice(0, round).map((o, i) => o[PICKS[i]][0])];
-  const end = tokens.reduce((x, t) => x + chipWidth(t) + 8, 22);
+  const options = texts.rounds.map(Object.entries);
+  const pick = texts.picks[round];
+  const chosen = options[round][pick][0];
+  const tokens = [...texts.start, ...options.slice(0, round).map((o, i) => o[texts.picks[i]][0])];
   return (
     <>
-      <Box on={phase === 0 || phase === 4} x={0} y={0} w={1096} h={112} style={{ padding: '10px 19px' }}>
+      <Box on={phase === 0 || phase === 4} x={0} y={0} w={1096} h={112} class="tape-box">
         <div class="tape-head">
-          <span>Text bisher</span>
-          <span>
-            Runde {round + 1} von {ROUNDS.length}
-          </span>
+          <span>{texts.soFar}</span>
+          <span>{texts.round(round + 1, options.length)}</span>
         </div>
         <div class="tape">
-          {tokens.map((t, i) => (
-            <span key={i} class="chip" style={chipStyle(t)}>
-              {t}
-            </span>
+          {tokens.map((token, i) => (
+            <Chip key={i} text={token} style={phase === 0 ? { animation: `scan 1.4s ${i * 0.12}s infinite` } : {}} />
           ))}
-          {phase === 4 && (
-            <span key={`new-${round}`} class="chip new" style={{ ...chipStyle(chosen), ...appear(suffix, 1300) }}>
-              {chosen}
-            </span>
-          )}
+          {phase === 4 && <Chip key="new" fresh text={chosen} style={appear(suffix, 700)} />}
         </div>
       </Box>
       <span class="stage-label" style={{ left: '144px' }}>
-        Der ganze Text geht hinein
+        {texts.goesIn}
       </span>
       <span class="stage-label" style={{ right: '172px' }}>
-        Hinten anhängen
+        {texts.append}
       </span>
-      <Box on={phase < 2} x={0} y={226} w={220} h={198} style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <strong style={{ fontSize: '24px' }}>Modell</strong>
-        <Wheel on={phase === 1} size={72} />
-        <span>{phase === 0 ? 'liest den Text' : phase === 1 ? 'rechnet …' : 'wartet'}</span>
+      <Box on={phase === 1} x={0} y={226} w={220} h={198} class="centered">
+        <strong class="node-name">{t.model}</strong>
+        <Sparks on={phase === 1} cols={10} rows={5} size={13} />
+        <span>{phase === 0 ? texts.reads : phase === 1 ? texts.computes : t.modelWaits}</span>
       </Box>
-      <Box on={phase === 2 || phase === 3} x={334} y={226} w={410} h={198} style={{ gap: '14px' }}>
-        <span class="muted">Nächstes Token, Beispielwerte</span>
-        {options.map(([token, percent], i) => {
+      <Box on={phase === 2} x={334} y={226} w={410} h={198} class="probs">
+        <span class="muted">{texts.next}</span>
+        {options[round].map(([token, percent], i) => {
           const winner = phase > 2 && i === pick;
           return (
-            <div key={i} class="prob" style={{ opacity: phase < 2 ? 0 : phase > 2 && !winner ? 0.5 : 1, fontWeight: winner ? 700 : 400 }}>
+            <div key={i} class={`prob ${winner ? 'winner' : ''}`} style={{ opacity: phase < 2 ? 0 : phase > 2 && !winner ? 0.5 : 1 }}>
               <span class="mono token">{token}</span>
               <span class="bar">
-                <span style={{ width: phase > 1 ? percent + '%' : 0, background: winner ? 'var(--cta)' : 'var(--sys)', transition: phase === 2 ? 'width .8s .5s' : 'none' }} />
+                <span style={{ width: phase > 1 ? percent + '%' : 0, transition: phase === 2 ? 'width .8s .3s' : 'none' }} />
               </span>
               <span class="value">{phase > 1 ? percent + ' %' : ''}</span>
             </div>
           );
         })}
       </Box>
-      <Box on={phase >= 3} x={858} y={226} w={200} h={198} style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <span class="muted">Ausgewählt</span>
-        <span class="chosen">
-          {phase === 3 && (
-            <span key={round} class="chip new" style={{ ...chipStyle(chosen), ...appear(suffix, 1300) }}>
-              {chosen}
-            </span>
-          )}
-        </span>
+      <Box on={phase === 3} x={858} y={226} w={200} h={198} class="centered">
+        <span class="muted">{texts.chosen}</span>
+        <span class="chosen">{phase >= 3 && <Chip key={round} fresh text={chosen} style={phase === 3 ? appear(suffix, 700) : {}} />}</span>
       </Box>
       <Arrow x={110} y={169} turn={90} on={phase === 0} />
       <Arrow x={277} y={325} on={phase === 2} />
       <Arrow x={801} y={325} on={phase === 3} />
       <Arrow x={958} y={169} turn={-90} on={phase === 4} />
-      {phase === 0 && (
-        <Flying suffix={suffix} class="pill mono" from={[Math.max(120, end / 2), 78]} via={[110, 150]} to={[110, 300]} scale={[1, 0.7, 0.45]} ms={1700}>
-          {tokens.join(' ')}
-        </Flying>
-      )}
-      {phase === 3 && (
-        <Flying suffix={suffix} class="chip new lifted" from={[400, 286 + pick * 38]} to={[958, 340]} ms={1500} style={chipStyle(chosen)}>
-          {chosen}
-        </Flying>
-      )}
-      {phase === 4 && (
-        <Flying suffix={suffix} class="chip new lifted" from={[958, 340]} via={[958, 110]} to={[end + chipWidth(chosen) / 2, 78]} ms={1500} style={chipStyle(chosen)}>
-          {chosen}
-        </Flying>
-      )}
     </>
   );
 }
 
-// Abläufe mit Harness, Modell und Kasten
+// Abläufe mit Harness, Modell, Ergebnis und Kasten: [x, y, Drehung]
+const ARROWS = {
+  uh: [245, 190],
+  hm: [835, 160],
+  mh: [835, 220, 180],
+  mr: [993, 336, 90],
+  rh: [835, 438, 180],
+  hr: [735, 341, 90],
+  hd: [410, 341, 90],
+  dh: [530, 341, -90],
+  su: [490, 276, -90],
+  vu: [655, 276, -90],
+};
+// Diese Pfeile erscheinen nur, solange sie laufen.
+const PASSING = ['su', 'vu', 'rh', 'hr'];
 
-const POINT = { u: [95, 190], h: [540, 150], m: [993, 200], d: [540, 441], sS: [430, 400], sV: [650, 400] };
-const VIA = { hm: [835, 160], mh: [835, 220], hu: [245, 220], hd: [480, 343], dh: [600, 343], mu: [540, 220] };
-
-function Flow({ flow, tab, at, suffix }) {
+function Flow({ tab, at, suffix }) {
+  const flow = FLOWS[tab];
+  const texts = t.animations[tab];
   const step = flow.steps[at];
+  const says = texts.steps[at][2];
   const before = at > 0 ? flow.steps[at - 1].rows : '';
-  const active = (station) => step.active.includes(station);
-  const arrow = (name) => (step.arrows ?? []).includes(name);
-  const isDocs = tab !== 'tools';
-  const badge = step.stop ? 'Keine Quelle, keine Antwort' : step.badge;
-  const [flying, from, to] = step.fly ?? [];
-  const says = step.says ?? (arrow('hm') ? 'bekommt den Text' : 'wartet');
+  const { active } = step;
+  const isTool = tab === 'tools';
+  const used = new Set(flow.steps.map((s) => s.arrow));
+  const written = flow.steps.findLastIndex((s, i) => i <= at && s.writes === 'result');
+  const showResult = step.writes === 'result' || step.done;
+  const thinking = !!step.writes && active === 'm';
 
   return (
     <>
-      <Box on={active('u')} x={0} y={70} w={190} h={246}>
-        <strong class="node-name">Du</strong>
-        <span class="bubble">{flow.user}</span>
-        {step.done && (
-          <span key="answer" class="bubble answer" style={step.fly?.[2] === 'u' ? appear(suffix, 1500) : {}}>
-            {flow.answer}
-          </span>
-        )}
+      <Box x={0} y={100} w={190} h={180} on={active === 'u'}>
+        <strong class="node-name">{t.you}</strong>
+        <span class="bubble">{texts.user}</span>
       </Box>
 
-      <Box on={active('h')} x={300} y={0} w={480} h={flow.box ? 290 : 486} style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <strong class="node-name">Harness</strong>
-        {badge ? <span class={`badge ${step.badge?.startsWith('Ohne') ? 'bad' : 'good'}`}>{badge}</span> : <span class="muted small">So sieht der Kontext gerade aus</span>}
+      <Box on={active === 'h'} x={300} y={0} w={480} h={texts.box ? 290 : 486} class="harness-box">
+        <strong class="node-name">{t.harness}</strong>
+        {step.badge ? <span class={`badge ${step.badge === 'without' ? 'bad' : 'good'}`}>{step.stop ? t.noSourceBadge : texts[step.badge]}</span> : <span class="muted small">{t.contextNow}</span>}
       </Box>
-      {!flow.box && (
+      {!texts.box && (
         <>
-          <span class="muted small" style={{ position: 'absolute', left: '322px', top: '322px' }}>
-            Liegt im Harness bereit
-          </span>
-          <div class={`shelf ${step.rows === 'sq' ? 'on' : ''}`} style={{ left: '320px', '--kind': 'var(--sys)' }}>
-            <strong>System-Prompt</strong>
-            <span class="small">die Anweisungen</span>
+          <span class="muted small shelves">{t.shelves}</span>
+          <div class={`shelf ${step.shelf === 'sys' ? 'on' : ''}`} style={{ left: '320px', '--kind': 'var(--sys)' }}>
+            <strong>{t.systemPrompt}</strong>
+            <span class="small">{t.shelfSystem}</span>
           </div>
-          <div class={`shelf ${(step.rows === 'svq' && before === 'sq') || step.toHistory ? 'on' : ''}`} style={{ left: '550px', '--kind': 'var(--hist)' }}>
-            <strong>Verlauf</strong>
-            <span class="small">{step.toHistory ? 'jetzt auch diese Runde' : 'das bisherige Gespräch'}</span>
+          <div class={`shelf ${step.shelf === 'hist' ? 'on' : ''}`} style={{ left: '550px', '--kind': 'var(--hist)' }}>
+            <strong>{t.history}</strong>
+            <span class="small">{step.saved ? t.shelfHistoryNew : t.shelfHistory}</span>
           </div>
         </>
       )}
-      {flow.box && (
-        <Box on={active('d')} x={370} y={396} w={340} h={90} style={{ padding: '8px 14px', gap: '6px' }}>
-          <div class="box-head">
-            <strong>{flow.box}</strong>
-            <Wheel on={step.spin === 'd'} size={26} />
-          </div>
+      {texts.box && (
+        <Box on={active === 'd'} x={300} y={392} w={350} h={94} class="source-box">
+          <strong>{texts.box}</strong>
           <div class="box-items">
-            {flow.items.map((name, i) => (
+            {texts.items.map((name, i) => (
               <span
                 key={name}
-                class={`mono item ${isDocs && step.hit && i === (flow.hitItem ?? 1) ? 'hit' : ''}`}
-                style={{ opacity: isDocs || (step.items ?? 0) > i ? 1 : 0, animation: isDocs && step.spin === 'd' ? `scan 1.2s ${i * 0.35}s infinite` : 'none' }}
+                class={`mono item ${step.hit && i === flow.hitItem ? 'hit' : ''}`}
+                style={{ opacity: !isTool || (step.items ?? 0) > i ? 1 : 0, animation: step.search ? `scan 1.2s ${i * 0.35}s infinite` : 'none' }}
               >
                 {name}
               </span>
@@ -322,31 +287,32 @@ function Flow({ flow, tab, at, suffix }) {
         </Box>
       )}
 
-      <Box on={active('m')} x={890} y={75} w={206} h={230} style={{ alignItems: 'center', textAlign: 'center' }}>
-        <strong class="node-name">Modell</strong>
-        <Wheel on={step.spin === 'm'} size={72} />
-        <span key={at} class={`says ${step.says ? 'speaking' : 'muted'} ${step.bad ? 'bad' : ''}`}>
-          {says.split(' ').map((w, i) => (
-            <span key={i} style={step.says ? appear(suffix, 700 + i * 380) : {}}>
-              {w}{' '}
-            </span>
-          ))}
+      <Box on={active === 'm'} x={890} y={40} w={206} h={240} class="centered">
+        <strong class="node-name">{t.model}</strong>
+        <Sparks on={thinking} cols={10} rows={6} size={13} />
+        <span key={at} class={`says ${step.writes === 'model' ? 'speaking' : 'muted'}`}>
+          {step.writes === 'model' ? <Words text={says} suffix={suffix} writing /> : thinking ? t.modelWorks : step.arrow === 'hm' ? t.modelGets : t.modelWaits}
         </span>
       </Box>
 
-      {Object.entries(flow.rows).map(([key, [kind, name, text, origin]]) => {
+      <Box on={active === 'r' || step.writes === 'result'} x={texts.box ? 690 : 890} y={392} w={texts.box ? 406 : 206} h={94} class="result-box">
+        <strong>{t.result}</strong>
+        {showResult && (
+          <span key={written} class={`says speaking ${step.bad ? 'bad' : ''}`}>
+            <Words text={texts.steps[written][2]} suffix={suffix} writing={step.writes === 'result'} />
+          </span>
+        )}
+      </Box>
+
+      {Object.entries(flow.rows).map(([key, kind]) => {
         const i = step.rows.indexOf(key);
         const fresh = i >= 0 && !before.includes(key);
-        const y = 52 + Math.max(0, i) * 56;
+        const [name, text] = texts.rows[key];
         return (
           <div
             key={key}
             class={`row ${fresh ? 'fresh' : ''}`}
-            style={{
-              top: y + 'px', opacity: i >= 0 ? 1 : 0, '--kind': `var(--${kind})`,
-              '--x0': POINT[origin][0] - 540 + 'px', '--y0': POINT[origin][1] - y - 24 + 'px',
-              animation: fresh ? `rise-${suffix} 1.7s ease-in-out both` : 'none',
-            }}
+            style={{ top: 52 + Math.max(0, i) * 56 + 'px', opacity: i >= 0 ? 1 : 0, '--kind': `var(--${kind})`, ...(fresh ? { animation: `show-${suffix} .5s .4s both` } : {}) }}
           >
             <strong>{name}</strong>
             <span>{text}</span>
@@ -354,25 +320,12 @@ function Flow({ flow, tab, at, suffix }) {
         );
       })}
 
-      <Arrow x={245} y={160} on={arrow('uh')} />
-      <Arrow x={245} y={220} turn={180} on={arrow('hu')} />
-      <Arrow x={835} y={160} on={arrow('hm')} />
-      <Arrow x={835} y={220} turn={180} on={arrow('mh')} />
-      {flow.box && <Arrow x={480} y={343} turn={90} on={arrow('dn')} />}
-      {flow.box && <Arrow x={600} y={343} turn={-90} on={arrow('up')} />}
-
-      {flying === 'pack' && (
-        <Flying suffix={suffix} class="pack" from={POINT[from]} via={VIA[from + to]} to={POINT[to]} scale={[1, 1, 0.5]} ms={1900}>
-          {[...step.rows].map((r) => (
-            <span key={r} style={{ background: `var(--${flow.rows[r][0]})` }} />
-          ))}
-        </Flying>
-      )}
-      {flying && flying !== 'pack' && (
-        <Flying suffix={suffix} class="pill" from={POINT[from]} via={VIA[from + to]} to={POINT[to]}>
-          {flying === 'ans' ? flow.answer : flying}
-        </Flying>
-      )}
+      {[...used]
+        .filter((name) => name && (!PASSING.includes(name) || step.arrow === name))
+        .map((name) => {
+          const [x, y, turn] = ARROWS[name];
+          return <Arrow key={name} x={x} y={y} turn={turn} on={step.arrow === name} />;
+        })}
     </>
   );
 }
