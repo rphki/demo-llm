@@ -57,16 +57,6 @@ export function ChatPane({ session, onExplain }) {
             {t.history}
           </Switch>
         </div>
-        <p class="muted small security">
-          {['grounding', 'spotlighting'].map((id) => (
-            <span key={id}>
-              <button type="button" class="source" title={t.asAnimation} onClick={() => onExplain(id)}>
-                {t[id]}
-              </button>
-              : {t.securityInfo[id]}
-            </span>
-          ))}
-        </p>
       </div>
 
       <Messages session={session} />

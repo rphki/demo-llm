@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { NAME } from '../config.js';
 
 export const Logo = ({ size }) => (
@@ -42,6 +43,37 @@ export const Switch = ({ on, onChange, children, disabled, title }) => (
     {children}
   </button>
 );
+
+/** Fragezeichen mit einer kurzen Erklärung. Sie erscheint beim Klick und verschwindet beim nächsten Klick daneben. */
+export function Help({ label, text, link, onLink }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => (e.type === 'keydown' ? e.key === 'Escape' : !box.current.contains(e.target)) && setOpen(false);
+    addEventListener('pointerdown', close);
+    addEventListener('keydown', close);
+    return () => {
+      removeEventListener('pointerdown', close);
+      removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <span class="help" ref={box}>
+      <button type="button" title={text} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>?</span>
+      </button>
+      {open && (
+        <span class="help-box">
+          {text}
+          <button type="button" class="link" onClick={onLink}>
+            {link}
+          </button>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export const Spinner = ({ size = 18 }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 74 74" fill="none" stroke="var(--cta)" stroke-width="9" stroke-linecap="round" class="spinner">

@@ -12,7 +12,7 @@ import { searchWikipedia } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
 import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
-import { Brand, ICONS, Icon, Logo, Switch } from './bits.jsx';
+import { Brand, Help, ICONS, Icon, Logo, Switch } from './bits.jsx';
 import { Models } from './Models.jsx';
 import { Start } from './Start.jsx';
 
@@ -155,9 +155,12 @@ export function App() {
           {session &&
             !hood &&
             ['grounding', 'spotlighting'].map((id) => (
-              <Switch key={id} on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run} title={t.securityInfo[id]}>
-                {t[id]}
-              </Switch>
+              <span key={id} class="with-help">
+                <Switch on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run} title={t.securityInfo[id]}>
+                  {t[id]}
+                </Switch>
+                <Help label={t.whatIs(t[id])} text={t.securityInfo[id]} link={t.asAnimation} onLink={() => showHood(id)} />
+              </span>
             ))}
         </span>
         <button type="button" class="header-link about-link" onClick={() => setAbout(true)}>

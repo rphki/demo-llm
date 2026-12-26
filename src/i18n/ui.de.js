@@ -111,6 +111,7 @@ export default {
   history: 'Verlauf',
   grounding: 'Grounding',
   spotlighting: 'Spotlighting',
+  whatIs: (name) => `Was ist ${name}?`,
   securityInfo: {
     grounding: 'Das Modell soll nur mit Quelle antworten.',
     spotlighting: 'Fremder Text wird markiert, das hilft gegen Prompt Injection.',
@@ -288,7 +289,7 @@ export default {
   tokenMeta: (tokensIn, tokensOut) => `${tokensIn} Tokens hinein, ${tokensOut} heraus`,
   cut: 'abgeschnitten',
   stopped: 'angehalten',
-  sources: 'Quellen im Kontext:',
+  sources: 'Quellen:',
   openSource: 'Quelle in neuem Tab öffnen',
   emptyAnswer: '(leere Antwort)',
   wikipediaDown: 'Wikipedia ist gerade nicht erreichbar.',

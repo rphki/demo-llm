@@ -74,7 +74,9 @@ test('Grounding: der Harness antwortet selbst', async ({ page }) => {
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
-  await page.locator('.security').getByRole('button', { name: 'Spotlighting' }).click();
+  await page.getByRole('button', { name: 'Was ist Spotlighting?' }).click();
+  await expect(page.locator('.help-box')).toContainText('Prompt Injection');
+  await page.locator('.help-box').getByRole('button', { name: 'Ablauf als Animation' }).click();
   await expect(page).toHaveURL(/#unter-der-haube\/spotlighting$/);
 });
 
