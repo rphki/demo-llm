@@ -147,10 +147,20 @@ test('Thinking: Satz im Chat, ganzer Text rechts', async ({ page }) => {
   await page.getByRole('switch', { name: 'Thinking' }).click();
   await page.getByRole('button', { name: 'Aus', exact: true }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
+  // Die Sätze wechseln schnell. Auf langsamen Rechnern verpasst man sie, darum schreibt die Seite sie mit.
+  await page.evaluate(() => {
+    window.sentences = new Set();
+    new MutationObserver(() => {
+      const line = document.querySelector('.thinking-line');
+      if (line) window.sentences.add(line.textContent);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await page.getByRole('button', { name: 'Senden' }).click();
-  await expect(page.locator('.thinking-line')).toHaveText('Die Frage ist kurz.');
   await expect(page.locator('.details.thinking')).toContainText('Ich suche in den Quellen.');
   await expect(page.locator('.message.assistant')).toContainText('14. Juni');
+  const sentences = await page.evaluate(() => [...window.sentences]);
+  expect(sentences).toEqual(expect.arrayContaining(['Die Frage ist kurz.', 'Ich suche in den Quellen.']));
+  await expect(page.locator('.thinking-line')).toHaveCount(0);
   await page.locator('.context').getByRole('button', { name: 'Kontext', exact: true }).click();
   await expect(page.locator('.block', { hasText: 'System-Prompt' })).toBeVisible();
   await page.getByRole('button', { name: /^Thinking ansehen/ }).click();
