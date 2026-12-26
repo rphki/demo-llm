@@ -90,6 +90,35 @@ describe('Session', () => {
     session.setLanguage('de');
     expect(session.state).toMatchObject(own);
   });
+  it('zeigt das Nachdenken getrennt und lässt es aus dem Verlauf', async () => {
+    const { session, ask } = start();
+    const answer = await ask(EXAMPLES[2], { thinking: true });
+    expect(answer.text).not.toContain('think');
+    expect(answer).toMatchObject({ record: 0, thinkingTokens: expect.any(Number) });
+    expect(session.state.tab).toBe('thinking');
+    expect(session.state.records[0].thinking).toContain('Die Frage ist kurz.');
+    await ask(EXAMPLES[2], { thinking: false });
+    expect(session.state.tab).toBe('context');
+    const prompt = session.state.records[1].parts.map((p) => p.text).join('');
+    expect(prompt).not.toContain('Die Frage ist kurz.');
+  });
+  it('sagt, wenn das Nachdenken zu lang war', async () => {
+    const { model, ask } = start();
+    model.generate.mockResolvedValueOnce({ text: '<think>\nHm', tokensIn: 1, tokensOut: 9, finish: 'length' });
+    expect((await ask(EXAMPLES[2], { thinking: true })).text).toBe(t.thinkingUnfinished);
+  });
+  it('behält das Gespräch beim Wechsel auf einen eigenen Server', async () => {
+    const { session, ask } = start();
+    await ask(EXAMPLES[2]);
+    const next = createTestModel({ delay: 0 });
+    vi.spyOn(next, 'generate');
+    session.setModel(next, { id: 'm', name: 'm', source: 'server', format: 'messages', url: 'http://x', thinks: false });
+    await ask(EXAMPLES[2], { thinking: true });
+    const { request } = next.generate.mock.calls[0][0];
+    expect(request.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(session.state.records[1].request).toBe(request);
+    expect(session.state.records[1].thinking).toBe('');
+  });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();
     prepare(session, EXAMPLES[0]);

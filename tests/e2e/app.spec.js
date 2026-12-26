@@ -11,7 +11,7 @@ test.afterEach(() => expect(problems).toEqual([]));
 const openChat = async (page, address = '/') => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => ({ features: new Set() }) } }));
   await page.goto(address);
-  await page.getByRole('button', { name: /^(Modell laden|Download the model)/ }).click();
+  await page.getByRole('button', { name: /^(Qwen3 1.7B laden|Download Qwen3 1.7B)/ }).click();
 };
 // Ohne showDirectoryPicker nimmt die App das Dateifeld, das sich hier füllen lässt.
 const addFolder = async (page, path) => {
@@ -111,6 +111,66 @@ test('Handys und Tablets bekommen nur den Hinweis', async ({ browser }) => {
   for (const address of ['/', '/#unter-der-haube/rag']) {
     await page.goto(address);
     await expect(page.getByRole('heading', { name: 'Sorry, das läuft nur auf Desktop-Rechnern' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Modell laden|Unter der Haube/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: / laden|Unter der Haube/ })).toHaveCount(0);
   }
+});
+
+test('Thinking: Satz im Chat, ganzer Text rechts', async ({ page }) => {
+  await openChat(page);
+  await page.getByRole('switch', { name: 'Thinking' }).click();
+  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.locator('.thinking-line')).toHaveText('Die Frage ist kurz.');
+  await expect(page.locator('.details.thinking')).toContainText('Ich suche in den Quellen.');
+  await expect(page.locator('.message.assistant')).toContainText('14. Juni');
+  await page.locator('.context').getByRole('button', { name: 'Kontext', exact: true }).click();
+  await expect(page.locator('.block', { hasText: 'System-Prompt' })).toBeVisible();
+  await page.getByRole('button', { name: /^Thinking ansehen/ }).click();
+  await expect(page.locator('.details.thinking')).toContainText('Dort steht die Antwort.');
+});
+
+test('Modell wechseln, auch zu einem eigenen Server', async ({ page }) => {
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route('http://localhost:11434/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/v1/models') return route.fulfill({ headers, json: { data: [{ id: 'qwen3:4b' }, { id: 'gemma3:1b' }] } });
+    if (path === '/api/show') return route.fulfill({ headers, json: { capabilities: ['thinking'] } });
+    if (path === '/v1/chat/completions') {
+      const events = [{ choices: [{ delta: { reasoning: 'Kurz überlegt.' } }] }, { choices: [{ delta: { content: 'Vom Server' }, finish_reason: 'stop' }] }];
+      return route.fulfill({ headers, contentType: 'text/event-stream', body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n' });
+    }
+    return route.fulfill({ headers, json: {} });
+  });
+  await openChat(page);
+  await page.locator('.model-button').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Warum Qwen3 1.7B?');
+  await dialog.getByRole('button', { name: 'Laden: Llama 3.2 1B' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.model-button')).toContainText('Llama 3.2 1B');
+  await expect(page.getByRole('switch', { name: 'Thinking' })).toBeDisabled();
+  await page.locator('.model-button').click();
+  await dialog.getByRole('button', { name: 'Modelle abrufen' }).click();
+  await dialog.getByLabel('Modell auf dem Server').selectOption('qwen3:4b');
+  await dialog.getByRole('button', { name: 'Verwenden', exact: true }).click();
+  await expect(page.locator('.model-button')).toContainText('qwen3:4bläuft auf deinem Server');
+  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByLabel('Deine Frage').fill('Hallo');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.locator('.message.assistant')).toContainText('Vom Server');
+  await expect(page.locator('.details.thinking')).toContainText('Kurz überlegt.');
+  await page.locator('.context').getByRole('button', { name: 'Kontext', exact: true }).click();
+  await page.getByRole('button', { name: 'Quelltext' }).click();
+  await expect(page.locator('.details pre')).toContainText('"model": "qwen3:4b"');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'qwen3:4b starten' })).toBeVisible();
+});
+
+test('Ohne Grafikchip geht ein eigener Server', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Eigenen Server verwenden' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Ein eigener Server geht trotzdem.');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Modelle abrufen' })).toBeEnabled();
 });

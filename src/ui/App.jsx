@@ -1,16 +1,19 @@
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
-import { APP_NAME, MODEL_NAME } from '../config.js';
+import { APP_NAME } from '../config.js';
 import { ChatPane } from '../chat/ChatPane.jsx';
 import { ContextPane } from '../chat/ContextPane.jsx';
 import { Session } from '../chat/session.js';
-import { isMobile, rememberLoaded } from '../engine/device.js';
+import { checkDevice, isMobile } from '../engine/device.js';
 import { readLinkedFolder } from '../engine/files.js';
 import { createModel } from '../engine/model.js';
+import { downloadedModels, rememberLoaded, saveChoice, savedChoice, webllmId } from '../engine/models.js';
+import { createServerModel } from '../engine/server.js';
 import { searchWikipedia } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
 import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
 import { Brand, ICONS, Icon, Logo } from './bits.jsx';
+import { Models } from './Models.jsx';
 import { Start } from './Start.jsx';
 
 // Jede Animation hat eine eigene Adresse, etwa #unter-der-haube/rag oder #under-the-hood/rag.
@@ -32,6 +35,10 @@ const loadError = (e) =>
 export function App() {
   const [route, setRoute] = useState(readHash);
   const [about, setAbout] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [device, setDevice] = useState(null);
+  const [choice, setChoice] = useState(savedChoice);
+  const running = useRef(null);
   const [loading, setLoading] = useState(null);
   const [error, setError] = useState('');
   const [session, setSession] = useState(null);
@@ -44,6 +51,7 @@ export function App() {
     addEventListener('hashchange', update);
     return () => removeEventListener('hashchange', update);
   }, []);
+  useEffect(() => void (MOBILE || checkDevice().then(setDevice)), []);
   useEffect(() => session?.subscribe(redraw), [session]);
   const showHood = (tab = lastTab.current) => (location.hash = `${HOOD[lang]}/${tab}`);
   const toggleLang = () => {
@@ -56,28 +64,54 @@ export function App() {
   };
   const showChat = () => (location.hash = '');
 
-  const startSession = (model) => {
-    const next = new Session({ model, searchWikipedia, readLinkedFolder });
-    setSession(next);
-    if (import.meta.env.DEV) window.session = next;
-  };
-  const load = async ({ modelId }) => {
-    setError('');
-    setLoading({ progress: 0 });
-    // Bei jedem Paket eine Meldung, der Balken soll nie zurückspringen.
-    const model = createModel({ onProgress: ({ progress }) => setLoading((l) => ({ progress: Math.max(l?.progress ?? 0, progress) })) });
+  /** Startet ein Modell. Das bisherige wird vorher beendet, sonst reicht der Grafikspeicher oft nicht für beide. */
+  const start = async (info) => {
+    const cached = info.source === 'server' || (await downloadedModels(device.f16)).includes(info);
+    setLoading({ model: info, cached, progress: 0 });
+    running.current?.dispose();
+    const model =
+      info.source === 'server'
+        ? createServerModel(info)
+        : // Bei jedem Paket eine Meldung, der Balken soll nie zurückspringen.
+          createModel({ onProgress: ({ progress }) => setLoading((l) => l && { ...l, progress: Math.max(l.progress, progress) }) });
+    running.current = model;
     try {
-      await model.load(modelId);
-      rememberLoaded(modelId);
-      navigator.storage?.persist?.();
-      startSession(model);
+      const id = info.source === 'server' ? info.id : webllmId(info, device.f16);
+      await model.load(id);
+      if (info.source === 'browser') {
+        rememberLoaded(id);
+        navigator.storage?.persist?.();
+      }
+      return model;
     } catch (e) {
       model.dispose();
-      setError(loadError(e));
+      throw e;
+    } finally {
+      setLoading(null);
     }
-    setLoading(null);
   };
-
+  const choose = async (info) => {
+    const before = session?.state.info;
+    setError('');
+    try {
+      const model = await start(info);
+      saveChoice(info);
+      setChoice(info);
+      setPicking(false);
+      if (session) return session.setModel(model, info);
+      const next = new Session({ model, info, searchWikipedia, readLinkedFolder });
+      setSession(next);
+      if (import.meta.env.DEV) window.session = next;
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(loadError(e));
+      if (!before) return;
+      // Zurück zum vorigen Modell. Klappt auch das nicht, geht es auf der Startseite weiter.
+      await start(before).then(
+        (model) => session.setModel(model, before),
+        () => setSession(null),
+      );
+    }
+  };
 
   const hood = route.hood && !MOBILE;
 
@@ -100,7 +134,15 @@ export function App() {
           </button>
         </nav>
         )}
-        <span class="muted grow status">{session && t.statusModel(MODEL_NAME)}</span>
+        <span class="grow status">
+          {session && (
+            <button type="button" class="model-button" title={t.chooseModel} onClick={() => setPicking(true)}>
+              <strong>{session.state.info.name}</strong>
+              <span class="muted">{t.runsOn[session.state.info.source]}</span>
+              <Icon d={ICONS.down} size={12} box={14} width={2} />
+            </button>
+          )}
+        </span>
         <button type="button" class="button" lang={lang === 'de' ? 'en' : 'de'} onClick={toggleLang}>
           {lang === 'de' ? 'English' : 'Deutsch'}
         </button>
@@ -109,13 +151,28 @@ export function App() {
           {t.about}
         </button>
       </header>
-      {hood && <Hood tab={route.tab} onTab={showHood} paused={about} />}
-      {!hood && !session && <Start mobile={MOBILE} loading={loading} error={error} onLoad={load} onHood={() => showHood()} />}
+      {hood && <Hood tab={route.tab} onTab={showHood} paused={about || picking} />}
+      {!hood && !session && <Start mobile={MOBILE} device={device} model={choice} loading={loading} error={error} onLoad={choose} onModels={() => setPicking(true)} onHood={() => showHood()} />}
       {session && (
         <div class="split" hidden={hood}>
           <ChatPane session={session} onExplain={showHood} />
           <ContextPane session={session} onExplain={showHood} />
         </div>
+      )}
+      {picking && (
+        <Models
+          device={device}
+          active={session?.state.info}
+          loading={loading}
+          error={error}
+          locked={!!session?.state.run}
+          onChoose={choose}
+          onCancel={() => running.current.dispose()}
+          onClose={() => {
+            setPicking(false);
+            setError('');
+          }}
+        />
       )}
       {about && <About onClose={() => setAbout(false)} />}
     </div>

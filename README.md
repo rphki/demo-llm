@@ -21,24 +21,38 @@ character it gets.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
   *Sources only* (grounding) prevents made-up answers, *Mark foreign text* (spotlighting) helps against
   prompt injection.
+- **Thinking.** Let the model think before it answers and read everything it writes while doing so.
+- **Choose the model.** Click the model name to switch between several models in the browser or to use your
+  own server, such as Ollama or llama.cpp.
 - **Under the hood.** Six animations show how text is generated token by token and what the harness, RAG,
   tools, grounding and spotlighting do.
 
 [![Animation of RAG: the model computes, shown as flickering blue squares, and the answer appears word by word in the result box](docs/screenshots/under-the-hood.webp)](docs/screenshots/under-the-hood.webp)
 
-The model is small and makes mistakes. That is intended: you learn most from watching it fail.
+The recommended model, Qwen3 1.7B, is small on purpose. It downloads fast, answers quickly, hallucinates and falls
+for prompt injection. You learn most from watching it fail.
 
 ## Requirements
 
 - A computer with a current Chrome, Edge or Firefox, or Safari on macOS 26 or later. The browser has to
   support WebGPU.
-- About 1 GB of free space. The model is downloaded once and then stored in your browser.
+- About 1 GB of free space for the recommended model, 0.2 to 4.6 GB for the others. A model is downloaded once
+  and then stored in your browser.
+
+### Your own server
+
+Demo LLM works with servers that offer an OpenAI-compatible API. Use Chrome, Edge or Firefox and allow the
+access when the browser asks. Safari blocks servers on your own computer. This also works without WebGPU.
+
+- **Ollama** has to allow the page first: `OLLAMA_ORIGINS="https://rphki.github.io" ollama serve`
+- **llama.cpp** allows it by default: `llama-server -m model.gguf --port 8080`
 
 ## Privacy
 
 The model runs on your computer. Your questions stay there, unless you turn on the Wikipedia search, which
 sends the search words to Wikipedia. Files from your folder are only read locally. The model files come from
-Hugging Face and GitHub.
+Hugging Face and GitHub. If you connect your own server, your questions, documents and search results go to the
+address you entered.
 
 ## Development
 
@@ -55,7 +69,9 @@ npm run build      # static site in dist/
 
 | Path | Content |
 | --- | --- |
-| `src/config.js` | Name, version and model |
+| `src/config.js` | Name, version and limits |
+| `src/engine/models.js` | Models for the browser |
+| `src/engine/server.js` | Connection to your own server |
 | `src/engine/context.js` | Builds the text for the model |
 | `src/chat/session.js` | The harness: search, context, model |
 | `src/hood/flows.js` | Steps of the animations |

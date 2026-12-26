@@ -1,15 +1,25 @@
 // Der Harness: nimmt die Frage, sucht, baut den Kontext, fragt das Modell. Ohne Oberfläche, damit er sich testen lässt.
-import { buildContext, estimateTokens, fitContext, sourcesOf, toPrompt } from '../engine/context.js';
+import { CONTEXT_SIZE, MAX_ANSWER, MAX_THINKING_ANSWER, SAMPLING, THINKING_SAMPLING } from '../config.js';
+import { buildContext, estimateTokens, fitContext, sourcesOf, toMessages, toPrompt } from '../engine/context.js';
+import { DEFAULT_MODEL } from '../engine/models.js';
+import { serverRequest } from '../engine/server.js';
+import { splitThinking } from '../engine/thinking.js';
 import { queryFor, searchFiles } from '../engine/search.js';
 import { num, setLang, t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
 
+const maxAnswer = (thinking) => (thinking ? MAX_THINKING_ANSWER : MAX_ANSWER);
+
+/** Was ein eigener Server genau bekommt. Das Modell im Browser bekommt nur den Text aus den Teilen. */
+const requestFor = ({ model, thinking }, parts) => (model.source === 'server' ? serverRequest(model, toMessages(parts), thinking) : null);
+
 export class Session {
-  constructor({ model, searchWikipedia, readLinkedFolder }) {
+  constructor({ model, info = DEFAULT_MODEL, searchWikipedia, readLinkedFolder }) {
     Object.assign(this, { model, searchWikipedia, readLinkedFolder });
     this.listeners = new Set();
     const [first] = prompts();
     this.state = {
+      info,
       promptId: first.id,
       system: first.text,
       editing: false,
@@ -17,6 +27,7 @@ export class Session {
       history: true,
       grounding: false,
       spotlighting: false,
+      thinking: false,
       step: false,
       folder: null,
       searchFolder: true,
@@ -26,6 +37,7 @@ export class Session {
       records: [],
       viewing: null,
       view: 'read',
+      tab: 'context',
       preview: null,
       run: null,
       error: '',
@@ -50,6 +62,13 @@ export class Session {
     this.refreshPreview();
   }
 
+  /** Anderes Modell. Das Gespräch geht weiter, denn das Modell bekommt den Verlauf ohnehin jedes Mal neu. */
+  setModel(model, info) {
+    this.model = model;
+    this.set({ info });
+    this.refreshPreview();
+  }
+
   get hasSearch() {
     const s = this.state;
     return s.wikipedia || (s.searchFolder && !!s.folder);
@@ -66,20 +85,23 @@ export class Session {
       history: s.history ? s.messages : [],
       grounding: s.grounding,
       spotlighting: s.spotlighting,
+      thinking: s.thinking && s.info.thinks,
+      model: s.info,
     };
   }
 
   async prepare(input) {
-    const fitted = await fitContext(input, async (text) => (await this.model.count([text]))[0]);
+    const fitted = await fitContext(input, async (text) => (await this.model.count([text]))[0], CONTEXT_SIZE - maxAnswer(input.thinking));
     const parts = buildContext(fitted.input);
     const counts = await this.model.count(parts.map((p) => p.text));
-    return { ...fitted, parts: parts.map((p, i) => ({ ...p, tokens: counts[i] })) };
+    return { ...fitted, parts: parts.map((p, i) => ({ ...p, tokens: counts[i] })), request: requestFor(fitted.input, parts) };
   }
 
   /** Vorschau auf die nächste Anfrage: sofort geschätzt, kurz darauf genau gezählt. */
   refreshPreview() {
     const input = this.input(this.state.draft.trim());
-    this.set({ preview: { parts: buildContext(input).map((p) => ({ ...p, tokens: estimateTokens(p.text) })), dropped: null } });
+    const parts = buildContext(input);
+    this.set({ preview: { parts: parts.map((p) => ({ ...p, tokens: estimateTokens(p.text) })), request: requestFor(input, parts), dropped: null } });
     clearTimeout(this.previewTimer);
     this.previewTimer = setTimeout(async () => {
       const { draft } = this.state;
@@ -126,9 +148,10 @@ export class Session {
     this.set({
       draft: '',
       viewing: null,
+      tab: 'context',
       error: '',
       messages: [...before, { role: 'user', text: question }],
-      run: { stage: 'search', step: s.step, question, query, before, base, hits: [], busy: true, parts: null, answer: '' },
+      run: { stage: 'search', step: s.step, question, query, before, base, hits: [], busy: true, parts: null, answer: '', thinking: '' },
     });
     if (this.hasSearch) await this.search(query, turn);
     if (this.turn !== turn) return;
@@ -202,9 +225,25 @@ export class Session {
   async toAnswer(turn = this.turn) {
     const { run } = this.state;
     this.patchRun({ stage: 'answer', busy: true });
+    const { thinking: thinks } = run.input;
+    const show = (text) => {
+      if (this.turn !== turn) return;
+      const { thinking, answer, open } = splitThinking(text);
+      // Sobald das Nachdenken anfängt, rechts mitlesen lassen. Danach bleibt der gewählte Reiter.
+      if (thinking && !this.state.run.thinking) this.set({ tab: 'thinking' });
+      this.patchRun({ thinking, answer, thinkingNow: open });
+    };
     let result;
     try {
-      result = await this.model.generate({ prompt: toPrompt(run.parts), input: run.input }, (answer) => this.turn === turn && this.patchRun({ answer }));
+      result = await this.model.generate(
+        {
+          prompt: toPrompt(run.parts),
+          params: { ...(thinks ? THINKING_SAMPLING : SAMPLING), max_tokens: maxAnswer(thinks) },
+          request: run.request,
+          input: run.input,
+        },
+        show,
+      );
     } catch (e) {
       if (this.turn === turn) this.fail(e);
       return;
@@ -212,17 +251,31 @@ export class Session {
     if (this.turn !== turn) return;
     const tokensIn = result.tokensIn ?? run.parts.reduce((n, p) => n + p.tokens, 0);
     const cut = result.finish === 'length' ? `, ${t.cut}` : result.finish === 'abort' ? `, ${t.stopped}` : '';
+    const { thinking, answer: text, open } = splitThinking(result.text);
+    const [thinkingTokens] = thinking ? await this.model.count([thinking]).catch(() => [estimateTokens(thinking)]) : [0];
+    if (this.turn !== turn) return;
+    const tokensOut = result.tokensOut ?? estimateTokens(result.text);
     const answer = {
       role: 'assistant',
-      text: result.text || t.emptyAnswer,
+      text: text || (open ? t.thinkingUnfinished : t.emptyAnswer),
+      record: thinking ? this.state.records.length : null,
+      thinkingTokens,
       sources: sourcesOf(run.parts),
-      meta: t.tokenMeta(num(tokensIn), num(result.tokensOut ?? estimateTokens(result.text))) + cut,
+      meta: t.tokenMeta(num(tokensIn), num(tokensOut)) + cut,
     };
     const messages = [...run.before, { role: 'user', text: run.question }, answer];
-    const records = [...this.state.records, { parts: run.parts, dropped: run.dropped }];
+    const records = [...this.state.records, { parts: run.parts, request: run.request, dropped: run.dropped, thinking, thinkingTokens }];
     if (run.step) {
       this.set({ messages, records });
-      this.patchRun({ busy: false, done: true, answer: answer.text, answerTokens: result.tokensOut ?? estimateTokens(result.text) });
+      this.patchRun({
+        busy: false,
+        done: true,
+        thinkingNow: false,
+        thinking,
+        thinkingTokens,
+        answer: answer.text,
+        answerTokens: Math.max(0, tokensOut - thinkingTokens),
+      });
     } else {
       this.set({ messages, records, run: null, viewing: records.length - 1 });
       this.refreshPreview();

@@ -37,8 +37,8 @@ export const ICONS = {
   next: 'M1 6h11M8 2l4 4-4 4',
 };
 
-export const Switch = ({ on, onChange, children, disabled }) => (
-  <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} class="switch">
+export const Switch = ({ on, onChange, children, disabled, title }) => (
+  <button type="button" role="switch" title={title} aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} class="switch">
     <span aria-hidden="true" class="track" />
     {children}
   </button>

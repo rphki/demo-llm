@@ -2,6 +2,14 @@
 // geht Zeichen für Zeichen an das Modell und steht genauso rechts in der Anzeige.
 import { CONTEXT_SIZE, MAX_ANSWER } from '../config.js';
 import { t } from '../i18n/index.js';
+import { DEFAULT_MODEL } from './models.js';
+
+/** Mit welchen Steuerzeichen ein Modell Nachrichten trennt. Eigene Server setzen sie selbst ein. */
+const FORMATS = {
+  chatml: { start: '', open: (role) => `<|im_start|>${role}\n`, close: '<|im_end|>\n' },
+  llama3: { start: '<|begin_of_text|>', open: (role) => `<|start_header_id|>${role}<|end_header_id|>\n\n`, close: '<|eot_id|>' },
+  messages: { start: '', open: () => '', close: '' },
+};
 
 /**
  * Spotlighting: Drei Anführungszeichen zeigen, wo ein fremder Text anfängt und aufhört. Im Text selbst
@@ -12,16 +20,36 @@ export const mark = (text) => `"""\n${text.trim().replace(/"{3,}/g, '"')}\n"""`;
 const roleTitle = (m) => (m.role === 'user' ? t.historyUser : m.fromHarness ? t.historyHarness : t.historyModel);
 
 /**
- * @returns {{kind: string, title?: string, text: string, name?: string, href?: string, document?: string, isNew?: boolean}[]}
+ * message zählt die Nachrichten durch, role sagt, von wem sie ist.
+ * @returns {{kind: string, message: number, role: string, title?: string, text: string, name?: string, href?: string, document?: string, isNew?: boolean}[]}
  */
-export function buildContext({ system = '', history = [], attachment = null, hits = [], question = '', grounding = false, spotlighting = false }) {
+export function buildContext({
+  system = '',
+  history = [],
+  attachment = null,
+  hits = [],
+  question = '',
+  grounding = false,
+  spotlighting = false,
+  thinking = false,
+  model = DEFAULT_MODEL,
+}) {
+  const format = FORMATS[model.format];
   const parts = [];
+  let message = -1;
+  let role = '';
   const template = (text) => {
     const last = parts.at(-1);
-    if (last?.kind === 'tmpl') last.text += text;
-    else parts.push({ kind: 'tmpl', text });
+    if (last?.kind === 'tmpl' && last.message === message) last.text += text;
+    else if (text) parts.push({ kind: 'tmpl', message, role, text });
   };
-  const add = (kind, title, text, more) => parts.push({ kind, title, text, ...more });
+  const add = (kind, title, text, more) => parts.push({ kind, message, role, title, text, ...more });
+  const open = (from) => {
+    message++;
+    role = from;
+    template((message ? '' : format.start) + format.open(role));
+  };
+  const close = () => template(format.close);
   const foreign = (text) => (spotlighting ? mark(text) : text);
 
   const hasSource = hits.length > 0 || !!attachment;
@@ -31,21 +59,21 @@ export function buildContext({ system = '', history = [], attachment = null, hit
     ...rules.map(([title, text]) => ({ kind: 'guard', title, text, isNew: true })),
   ];
   if (systemParts.length) {
-    template('<|im_start|>system\n');
+    open('system');
     systemParts.forEach((p, i) => {
       if (i) template('\n');
-      parts.push(p);
+      parts.push({ ...p, message, role });
     });
-    template('<|im_end|>\n');
+    close();
   }
 
   for (const m of history) {
-    template(`<|im_start|>${m.role}\n`);
+    open(m.role);
     add('hist', roleTitle(m), m.text);
-    template('<|im_end|>\n');
+    close();
   }
 
-  template('<|im_start|>user\n');
+  open('user');
   if (attachment) {
     add('file', t.yourDocument(attachment.name), `[${attachment.name}]\n${foreign(attachment.text)}`, {
       isNew: true,
@@ -67,12 +95,26 @@ export function buildContext({ system = '', history = [], attachment = null, hit
     if (hasSource) template(t.questionPrefix);
     add('quest', t.yourQuestion, question, { isNew: true });
   }
-  // Der leere Denkblock schaltet bei Qwen3 das lange Nachdenken ab.
-  template('<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n');
+  close();
+  if (model.source === 'browser') {
+    open('assistant');
+    // Ein leerer Denkblock sagt Qwen3: schon fertig nachgedacht, gleich antworten.
+    if (model.thinks && !thinking) template('<think>\n\n</think>\n\n');
+  }
   return parts;
 }
 
 export const toPrompt = (parts) => parts.map((p) => p.text).join('');
+
+/** Für eigene Server: eine Liste von Nachrichten statt eines Textes. */
+export function toMessages(parts) {
+  const messages = [];
+  for (const { message, role, text } of parts) {
+    messages[message] ??= { role, content: '' };
+    messages[message].content += text;
+  }
+  return messages.filter(Boolean);
+}
 
 /** Quellen, die im Kontext stehen, jede nur einmal. */
 export function sourcesOf(parts) {

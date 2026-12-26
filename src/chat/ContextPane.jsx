@@ -54,7 +54,7 @@ export function ContextPane({ session, onExplain }) {
         </div>
         <div>
           <strong class="total">{num(total(parts))}</strong>
-          {t.tokenShare(num(CONTEXT_SIZE), Math.max(1, Math.round((total(parts) / CONTEXT_SIZE) * 100)))}
+          {(s.info.source === 'server' ? t.tokenShareServer : t.tokenShare)(num(CONTEXT_SIZE), Math.max(1, Math.round((total(parts) / CONTEXT_SIZE) * 100)))}
         </div>
         <Growth session={session} parts={parts} />
         <p>{s.history ? t.historyOn : t.historyOff}</p>
@@ -69,7 +69,7 @@ export function ContextPane({ session, onExplain }) {
         </div>
       </div>
       {run && <StepBar session={session} />}
-      <Details session={session} parts={parts} isPreview={isPreview} />
+      <Details session={session} current={current} parts={parts} isPreview={isPreview} />
       {willSearch && <p class="ghost">{t.comingHits(sources)}</p>}
     </section>
   );
@@ -128,7 +128,7 @@ function StepBar({ session }) {
   const text = {
     search: t.stepSearch,
     context: t.stepContext,
-    answer: run.done ? (history ? t.stepDoneHistory : t.stepDoneForgets) : t.stepWriting,
+    answer: run.done ? (history ? t.stepDoneHistory : t.stepDoneForgets) : run.thinkingNow ? t.stepThinking : t.stepWriting,
   }[run.stage];
   const label = { search: session.withoutSource && !run.busy ? t.abortHere : t.toContext, context: t.toModel, answer: t.done }[run.stage];
   return (
@@ -156,7 +156,48 @@ const Block = ({ kind, title, text, tokens, href, document, isNew }) => (
   </div>
 );
 
-function Details({ session, parts, isPreview }) {
+function Tabs({ session, first }) {
+  const { tab } = session.state;
+  return (
+    <div role="group" aria-label={t.display} class="segments">
+      {[
+        ['context', first],
+        ['thinking', t.thinking],
+      ].map(([id, name]) => (
+        <button type="button" key={id} aria-pressed={tab === id} onClick={() => session.set({ tab: id })}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Das ganze Nachdenken der gezeigten Anfrage. */
+function Thinking({ session, isPreview }) {
+  const { run, records, viewing, info, thinking } = session.state;
+  const shown = run ?? (isPreview ? null : records[viewing]);
+  if (shown?.thinking)
+    // column-reverse in .thinking hält die Ansicht beim neuesten Satz.
+    return (
+      <div class="details thinking" tabIndex={0} role="region" aria-label={t.thinking}>
+        <div>
+          <p class="muted small">
+            {shown.thinkingTokens !== undefined && `${t.tokens(num(shown.thinkingTokens))}. `}
+            {t.thinkingInfo}
+          </p>
+          <div class="block-text">{shown.thinking}</div>
+        </div>
+      </div>
+    );
+  const empty = !info.thinks ? t.thinkingImpossible : !isPreview && !run ? t.thinkingWasOff : thinking ? t.thinkingSoon : t.thinkingOff;
+  return (
+    <div class="details">
+      <p class="muted">{empty}</p>
+    </div>
+  );
+}
+
+function Details({ session, current, parts, isPreview }) {
   const s = session.state;
   const { run } = s;
 
@@ -172,18 +213,33 @@ function Details({ session, parts, isPreview }) {
       </div>
     );
   }
+  if (s.tab === 'thinking') {
+    return (
+      <>
+        <div class="line between details-head">
+          <Tabs session={session} first={run?.step && run.stage === 'answer' ? t.strip.answer : t.context} />
+        </div>
+        <Thinking session={session} isPreview={isPreview} />
+      </>
+    );
+  }
   if (run?.step && run.stage === 'answer') {
     return (
+      <>
+      <div class="line between details-head">
+        <Tabs session={session} first={t.strip.answer} />
+      </div>
       <div class="details">
         <Block kind="ink" title={t.answer} text={run.answer || '…'} tokens={run.answerTokens} />
       </div>
+      </>
     );
   }
   const showNew = isPreview || !!run;
   return (
     <>
       <div class="line between details-head">
-        <h3>{t.wholeContext}</h3>
+        <Tabs session={session} first={t.context} />
         <div role="group" aria-label={t.display} class="segments">
           {[
             ['read', t.readable],
@@ -199,6 +255,9 @@ function Details({ session, parts, isPreview }) {
         {s.view === 'read' ? (
           parts.filter((p) => p.kind !== 'tmpl').map((p, i) => <Block key={i} {...p} isNew={p.isNew && showNew} />)
         ) : (
+          current?.request ? (
+            <pre>{JSON.stringify(current.request, null, 2)}</pre>
+          ) : (
           <pre>
             {parts.map((p, i) => (
               <span key={i} class={p.kind === 'tmpl' ? 'muted' : 'colored'} style={color(p.kind)}>
@@ -206,6 +265,7 @@ function Details({ session, parts, isPreview }) {
               </span>
             ))}
           </pre>
+          )
         )}
       </div>
     </>

@@ -73,6 +73,12 @@ const ANSWERS = {
 export const articles = () => ANSWERS[lang].articles.map((a) => ({ kind: 'hits', ...a }));
 export const testWikipedia = async (query) => (ANSWERS[lang].articlePattern.test(query) ? articles() : []);
 
+/** Mit Thinking schreibt auch das Testmodell zuerst einen Denktext. */
+const thoughts = {
+  de: 'Die Frage ist kurz. Ich suche in den Quellen. Dort steht die Antwort.',
+  en: 'The question is short. I look at the sources. The answer is in there.',
+};
+
 function answer({ question, hits, history, attachment, grounding, spotlighting }) {
   const demo = ANSWERS[lang];
   const idOf = (q) => samples().examples.find((e) => e.q === q)?.id;
@@ -119,7 +125,7 @@ export function createTestModel({ delay = 60 } = {}) {
       ),
     async generate({ prompt, input }, onText) {
       stopped = false;
-      const words = answer(input).split(' ');
+      const words = ((input.thinking ? `<think>\n${thoughts[lang]}\n</think>\n\n` : '') + answer(input)).split(' ');
       let text = '';
       await wait(delay * 8);
       for (const w of words) {
