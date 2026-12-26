@@ -1,7 +1,7 @@
 // Ersatz für das Modell in den Tests: feste Antworten auf die Beispielfragen, Tokens mit dem echten Tokenizer.
 import { lang, t } from '../../src/i18n/index.js';
 import { samples } from '../../src/sample/index.js';
-import { countParts } from '../../src/engine/context.js';
+import { countParts } from '../../src/engine/tokens.js';
 import { encode } from './tokenizer.js';
 
 const size = (text) => encode(text).length;

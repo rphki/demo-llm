@@ -3,8 +3,11 @@
 import { CONTEXT_SIZE, MAX_ANSWER } from '../config.js';
 import { t } from '../i18n/index.js';
 
-/** Spotlighting: Zwischen allen Wörtern eines fremden Textes steht ein ^. */
-export const mark = (text) => text.trim().replace(/\s+/g, '^');
+/**
+ * Spotlighting: Drei Anführungszeichen zeigen, wo ein fremder Text anfängt und aufhört. Im Text selbst
+ * darf die Markierung nicht vorkommen, sonst könnte er sie vorzeitig schließen.
+ */
+export const mark = (text) => `"""\n${text.trim().replace(/"{3,}/g, '"')}\n"""`;
 
 const roleTitle = (m) => (m.role === 'user' ? t.historyUser : m.fromHarness ? t.historyHarness : t.historyModel);
 
@@ -63,23 +66,6 @@ export function buildContext({ system = '', history = [], attachment = null, hit
 export const toPrompt = (parts) => parts.map((p) => p.text).join('');
 
 export const estimateTokens = (text) => (text ? Math.ceil(text.length / 3.6) : 0);
-
-/**
- * Tokens je Teil. Gezählt wird der wachsende Gesamttext, damit die Summe genau stimmt,
- * auch wenn ein Token über die Grenze zweier Teile reicht.
- * @param {(text: string) => number} count
- */
-export function countParts(parts, count) {
-  let text = '';
-  let before = 0;
-  return parts.map((p) => {
-    text += p.text;
-    const n = count(text);
-    const own = n - before;
-    before = n;
-    return own;
-  });
-}
 
 /**
  * Kürzt die Zutaten, bis der Text samt Platz für die Antwort ins Kontextfenster passt:

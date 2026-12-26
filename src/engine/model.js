@@ -17,7 +17,8 @@ export function createModel({ onProgress }) {
     else call.reject(Object.assign(new Error(data.message), { name: data.name }));
   };
   worker.onerror = (e) => {
-    const error = new Error(e.message || t.errorCrash);
+    // Ohne Meldung heißt: Die Datei für den Worker ließ sich nicht laden.
+    const error = e.message ? new Error(e.message) : Object.assign(new Error(t.errorNetwork), { name: 'NetworkError' });
     open.forEach((c) => c.reject(error));
     open.clear();
   };

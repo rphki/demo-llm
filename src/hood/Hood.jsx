@@ -42,7 +42,7 @@ function duration(tab, at) {
   const [head, text = '', says = ''] = caption(tab, at);
   const reading = 1600 + (head.length + text.length) * 32;
   const showing = firstBeat(tab, at) + (says && FLOWS[tab].steps[at].active !== 'm' ? writingTime(says) : 0) + 2000;
-  return Math.max(reading, showing) + (last ? 2000 : 0);
+  return Math.max(reading, showing) + (last ? 4000 : 0);
 }
 
 export function Hood({ tab, onTab, paused }) {
@@ -199,7 +199,7 @@ function Loop({ at, landed, suffix }) {
           <span>{texts.soFar}</span>
           <span>{texts.round(round + 1, options.length)}</span>
         </div>
-        <div class="tape">
+        <div class={`tape ${phase === 0 ? 'bubble-all' : ''}`}>
           {tokens.map((token, i) => (
             <Chip key={i} text={token} />
           ))}
@@ -212,10 +212,10 @@ function Loop({ at, landed, suffix }) {
       <span class="stage-label" style={{ right: '172px', opacity: phase === 4 ? 1 : 0.4 }}>
         {texts.append}
       </span>
-      <Box on={phase === 1 || (phase === 0 && landed)} pulse={phase === 0} away={phase > 2} x={0} y={226} w={220} h={198} class="centered">
+      <Box on={phase === 1} away={phase > 2} x={0} y={226} w={220} h={198} class="centered">
         <strong class="node-name">{t.model}</strong>
         <Sparks on={phase === 1} cols={10} rows={5} size={13} />
-        <span>{phase === 0 && landed ? texts.reads : phase === 1 ? texts.computes : t.modelWaits}</span>
+        <span>{phase === 1 ? texts.computes : t.modelWaits}</span>
       </Box>
       <Box on={phase === 2 && landed} away={phase !== 2 && phase !== 3} x={334} y={226} w={410} h={198} class="probs">
         <span class="muted">{texts.next}</span>
@@ -236,7 +236,7 @@ function Loop({ at, landed, suffix }) {
         <span class="muted">{texts.chosen}</span>
         <span class="chosen">{showChosen && <Chip key={round} fresh text={chosen} style={phase === 3 ? appear(suffix, 0) : {}} />}</span>
       </Box>
-      <Arrow x={110} y={169} turn={90} on={phase === 0 && !landed} />
+      <Arrow x={110} y={169} turn={90} on={phase === 0 && landed} />
       <Arrow x={277} y={325} on={phase === 2 && !landed} />
       <Arrow x={801} y={325} on={phase === 3 && !landed} />
       <Arrow x={958} y={169} turn={-90} on={phase === 4 && !landed} />
@@ -250,7 +250,6 @@ const ARROWS = {
   hm: [835, 160],
   mh: [835, 220, 180],
   mr: [993, 336, 90],
-  rh: [835, 438, 180],
   hr: [735, 341, 90],
   hd: [410, 341, 90],
   dh: [530, 341, -90],
@@ -258,7 +257,7 @@ const ARROWS = {
   vu: [655, 276, -90],
 };
 // Diese Pfeile erscheinen nur, solange sie laufen.
-const PASSING = ['su', 'vu', 'rh', 'hr'];
+const PASSING = ['su', 'vu', 'hr'];
 
 function Flow({ tab, at, landed, suffix }) {
   const flow = FLOWS[tab];
@@ -281,9 +280,9 @@ function Flow({ tab, at, landed, suffix }) {
   // Leuchten darf immer nur eine Station, und sie pulsiert nur, wenn in ihr sonst nichts passiert.
   const focus = thinking ? 'm' : !landed ? '' : step.writes === 'result' ? 'r' : active;
   const quiet = landed && !anyFresh && !step.search && !step.shelf && !(step.writes === 'result' && active === 'r');
-  const involved = [active, ...(step.shelf ? 'h' : (arrow ?? '')), ...(step.saved ? 'r' : ''), ...(step.writes === 'result' ? 'r' : '')];
+  const involved = [active, ...(step.shelf ? 'h' : (arrow ?? '')), ...(step.writes === 'result' ? 'r' : '')];
   const state = (station) => ({ on: focus === station, pulse: quiet, away: !involved.includes(station) });
-  const shelf = (name) => look(step.saved ? { on: step.shelf === name && landed, pulse: true } : { on: step.shelf === name && !landed, away: !involved.includes('h') });
+  const shelf = (name) => look({ on: step.shelf === name && !landed, away: !involved.includes('h') });
 
   const drawn = new Set(flow.steps.map((s) => s.arrow));
 
@@ -300,19 +299,19 @@ function Flow({ tab, at, landed, suffix }) {
       </Box>
       {!texts.box && (
         <>
-          <span class="muted small shelves">{t.shelves}</span>
+          <span class={`muted small shelves ${look({ away: !involved.includes('h') })}`}>{t.shelves}</span>
           <div class={`shelf ${shelf('sys')}`} style={{ left: '320px', '--kind': 'var(--sys)' }}>
             <strong>{t.systemPrompt}</strong>
             <span class="small">{t.shelfSystem}</span>
           </div>
           <div class={`shelf ${shelf('hist')}`} style={{ left: '550px', '--kind': 'var(--hist)' }}>
             <strong>{t.history}</strong>
-            <span class="small">{step.saved && landed ? t.shelfHistoryNew : t.shelfHistory}</span>
+            <span class="small">{t.shelfHistory}</span>
           </div>
         </>
       )}
       {texts.box && (
-        <Box {...state('d')} x={300} y={392} w={350} h={94} class="source-box">
+        <Box {...state('d')} x={300} y={388} w={350} h={98} class="source-box">
           <strong>{texts.box}</strong>
           <div class="box-items">
             {texts.items.map((name, i) => (
@@ -336,7 +335,7 @@ function Flow({ tab, at, landed, suffix }) {
         </span>
       </Box>
 
-      <Box {...state('r')} x={texts.box ? 690 : 890} y={392} w={texts.box ? 406 : 206} h={94} class="result-box">
+      <Box {...state('r')} x={texts.box ? 690 : 890} y={388} w={texts.box ? 406 : 206} h={98} class="result-box">
         <strong>{t.result}</strong>
         {showResult && (
           <span key={written} class={`says speaking ${step.bad ? 'bad' : ''}`}>

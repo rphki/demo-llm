@@ -218,7 +218,11 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 
 .stage-label { position: absolute; top: 158px; font-size: 16px; font-weight: 600; }
 .tape-head { display: flex; justify-content: space-between; color: var(--muted); }
-.tape { display: flex; gap: 8px; height: 46px; }
+.tape { position: relative; align-self: flex-start; display: flex; gap: 8px; height: 46px; }
+/* Eine Sprechblase um den ganzen Text, ihre Spitze zeigt auf den Pfeil zum Modell. */
+.bubble-all::before, .bubble-all::after { content: ''; position: absolute; animation: appear .5s both; }
+.bubble-all::before { inset: -6px; border: 3px solid var(--cta); border-radius: 14px; }
+.bubble-all::after { left: 80px; bottom: -16px; border: 11px solid transparent; border-top-color: var(--cta); border-bottom: 0; }
 .chip { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 46px; border-radius: 10px; background: var(--btn); font: 400 22px ui-monospace, Menlo, Consolas, monospace; }
 .chip.new { padding: 0; background: var(--cta); color: var(--oncta); font-weight: 700; }
 .prob { display: flex; align-items: center; gap: 12px; height: 24px; font-size: 17px; transition: opacity .3s; }
@@ -245,12 +249,13 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .says.bad { color: var(--bad); }
 .row { position: absolute; z-index: 2; left: 320px; width: 440px; height: 48px; padding: 0 14px 0 18px; border-radius: 10px; background: var(--field); box-shadow: inset 7px 0 0 var(--kind); display: flex; align-items: center; gap: 10px; transition: top .7s, opacity .4s; }
 .more { position: absolute; left: 324px; top: 48px; color: var(--muted); font-size: 13px; letter-spacing: 3px; transition: opacity .4s; }
-.row strong { flex: none; width: 118px; font-weight: 600; }
+.row strong { flex: none; width: 104px; font-weight: 600; }
 .row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Jede Bewegung gibt es doppelt (a und b). Der Wechsel startet sie bei jedem Schritt neu. */
 @keyframes show-a { from { opacity: 0; } to { opacity: 1; } }
 @keyframes show-b { from { opacity: 0; } to { opacity: 1; } }
+@keyframes appear { from { opacity: 0; } }
 @keyframes breathe { from { opacity: .35; } to { opacity: 1; } }
 @keyframes spark { 0%, 100% { opacity: .12; } 40% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.15); } 60% { opacity: .55; } }
 @keyframes march { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }

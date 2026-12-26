@@ -1,6 +1,6 @@
 // Das Modell rechnet in einem eigenen Thread, damit die Oberfläche flüssig bleibt.
 import { MLCEngine } from '@mlc-ai/web-llm';
-import { countParts } from './context.js';
+import { countParts } from './tokens.js';
 
 const engine = new MLCEngine({
   initProgressCallback: (p) => postMessage({ type: 'progress', progress: p.progress, text: p.text }),

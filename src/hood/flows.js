@@ -16,7 +16,7 @@
 //   search   die Suche oder das Werkzeug läuft
 //   hit      Fundstelle im Kasten markieren, items = so viele Einträge des Werkzeugs zeigen
 //   badge    Schild im Harness: 'without' rot, 'with' grün, stop = der Harness bricht ab
-//   shelf    Ablage im Harness hervorheben: sys oder hist, saved = die Runde liegt jetzt auch im Verlauf
+//   shelf    Ablage im Harness hervorheben: sys oder hist
 export const FLOWS = {
   harness: {
     rows: { s: 'sys', v: 'hist', q: 'quest' },
@@ -26,7 +26,7 @@ export const FLOWS = {
       { active: 'h', arrow: 'vu', rows: 'svq', shelf: 'hist' },
       { active: 'm', arrow: 'hm', rows: 'svq' },
       { active: 'm', arrow: 'mr', rows: 'svq', writes: 'result' },
-      { active: 'h', arrow: 'rh', rows: 'svq', shelf: 'hist', saved: true, done: true },
+      { active: 'r', rows: 'svq', done: true },
     ],
   },
   rag: {
