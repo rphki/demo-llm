@@ -27,9 +27,15 @@ export function keywords(text) {
   });
 }
 
+/** Steht in einer langen Anfrage eine Frage, zählt nur sie. Vorgaben zur Form der Antwort gehören nicht in die Suche. */
+function askingPart(text) {
+  const questions = text.split(/(?<=[.!?])\s+|\n+/).filter((s) => s.trim().endsWith('?'));
+  return questions.length ? questions.join(' ') : text;
+}
+
 /** Bei kurzen Anschlussfragen kommen die Wörter der vorigen Frage dazu. */
 export function queryFor(question, previousQuestion = '') {
-  const own = keywords(question);
+  const own = keywords(askingPart(question));
   if (own.length >= 2 || !previousQuestion) return own.join(' ');
   const lower = own.map((w) => w.toLowerCase());
   return [...own, ...keywords(previousQuestion).filter((w) => !lower.includes(w.toLowerCase()))].join(' ');
@@ -90,14 +96,14 @@ function hardSplit(text) {
   return pieces;
 }
 
-/** Sortiert Abschnitte nach den Suchwörtern. Ein bonus hebt einen Abschnitt, in dem mindestens ein Wort vorkommt. */
+/** Sortiert Abschnitte nach den Suchwörtern. Ein bonus hebt einen Abschnitt, auch wenn kein Wort vorkommt. */
 function rank(chunks, query) {
   const terms = [...new Set(keywords(query).map(stem))];
   const found = terms.map((t) => chunks.map((c) => [...c.words].some((w) => matches(t, w))));
   // Seltene Wörter zählen mehr als Wörter, die überall vorkommen.
   const weight = found.map((f) => Math.log(1 + chunks.length / (1 + f.filter(Boolean).length)));
   const all = weight.reduce((a, b) => a + b, 0);
-  const scored = chunks.map((c, i) => ({ c, score: terms.reduce((s, _, t) => s + (found[t][i] ? weight[t] : 0), 0) })).filter((x) => x.score > 0);
+  const scored = chunks.map((c, i) => ({ c, score: terms.reduce((s, _, t) => s + (found[t][i] ? weight[t] : 0), 0) })).filter((x) => x.score > 0 || x.c.bonus);
   const best = Math.max(...scored.map((x) => x.score));
   const place = ({ c, score }) => score + all * (c.bonus ?? 0);
   return scored
@@ -120,7 +126,7 @@ export function searchFiles(files, query, limit = 3) {
 }
 
 /**
- * Nimmt aus ganzen Artikeln die passendsten Abschnitte, höchstens zwei je Artikel.
+ * Nimmt aus ganzen Artikeln die passendsten Abschnitte, höchstens drei je Artikel.
  * Einleitungen zählen mehr, am meisten die des ersten Artikels. Dort steht meist das Wichtigste.
  * @param {{title: string, href: string, text: string}[]} articles beste zuerst
  */
@@ -130,8 +136,42 @@ export function bestSections(articles, query, limit = 4) {
   return rank(chunks, query)
     .filter(({ title }) => {
       taken.set(title, (taken.get(title) ?? 0) + 1);
-      return taken.get(title) <= 2;
+      return taken.get(title) <= 3;
     })
     .slice(0, limit)
     .map(({ title, href, text }) => ({ kind: 'hits', title, href, text }));
+}
+
+const HEADING = /^(#{2,6}) (.*)$/;
+const MAX_HEADINGS = 40;
+
+/** Überschriften eines Artikels. Bei sehr langen Artikeln nur die obersten. */
+export function headingsOf(text) {
+  const found = text
+    .split('\n')
+    .map((line) => line.match(HEADING))
+    .filter(Boolean)
+    .map(([, marks, name]) => ({ level: marks.length, name }));
+  return (found.length > MAX_HEADINGS ? found.filter((h) => h.level === 2) : found).slice(0, MAX_HEADINGS).map((h) => h.name);
+}
+
+/** Alles unter einer Überschrift, auch die Unterabschnitte. */
+function sectionOf(text, name) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => l.match(HEADING)?.[2] === name);
+  if (start < 0) return '';
+  const level = lines[start].match(HEADING)[1].length;
+  const length = lines.slice(start + 1).findIndex((l) => l.match(HEADING)?.[1].length <= level);
+  return lines.slice(start, length < 0 ? undefined : start + 1 + length).join('\n');
+}
+
+/** Die Einleitung und aus jedem gewählten Abschnitt die zwei passendsten Stücke. */
+export function chosenSections({ title, href, text }, names, query) {
+  const picked = names.flatMap((name) => {
+    const chunks = chunk(sectionOf(text, name)).map((part, i) => ({ text: part, words: wordsOf(part), bonus: i ? 0 : 0.5 }));
+    return rank(chunks, query)
+      .slice(0, 2)
+      .map((c) => c.text);
+  });
+  return [...new Set([...chunk(text).slice(0, 1), ...picked])].map((part) => ({ kind: 'hits', title, href, text: part }));
 }

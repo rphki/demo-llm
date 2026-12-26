@@ -106,7 +106,7 @@ export default {
   wikipediaLevels: {
     off: ['Off', 'The model only answers with what it learned in training.'],
     simple: ['Simple', 'The app searches with the words of your question.'],
-    agentic: ['Agentic', 'The model chooses search words and articles, proves the answer with the text and searches up to three times. This takes longer.'],
+    agentic: ['Agentic', 'The model chooses articles and sections, sorts out what does not fit and searches up to three times. This takes longer.'],
   },
   history: 'History',
   grounding: 'Grounding',
@@ -127,12 +127,13 @@ export default {
   writing: 'The model is writing …',
   searching: 'The app is searching …',
   searchStatus: {
-    words: 'The model is choosing search words …',
+    words: 'The model is thinking about which article helps …',
     searching: (words) => `Searching for: ${words}`,
     again: (words) => `Not enough yet, searching again: ${words}`,
     reading: (n) => `Reading ${n} ${n === 1 ? 'article' : 'articles'} …`,
     choosing: 'The model is choosing articles …',
-    checking: 'The model is looking for the answer in the text …',
+    sections: (title) => `The model is choosing sections: ${title}`,
+    checking: (title) => `The model is checking: ${title}`,
   },
   preparing: 'The app is putting the context together …',
   continueRight: 'Continue step by step on the right.',
@@ -211,19 +212,16 @@ export default {
   round: (n) => `Round ${n}`,
   wordsBy: { app: 'from your question', model: 'from the model', you: 'from you' },
   articlesFound: (n) => `These ${n} articles were available:`,
-  noPicks: 'That was not a usable choice, so the app reads the first three.',
+  namedArticle: (title) => `The article “${title}” matches the title the model named, so the app always reads it.`,
   articlesRead: (n) => (n === 1 ? 'The app read this article in full:' : `The app read these ${n} articles in full:`),
+  sectionsChosen: (title) => `The model saw the headings of “${title}” and chose sections from them.`,
   sectionsTaken: 'The best matching sections:',
   nothingFound: 'Nothing found.',
+  rejected: 'Sorted out because the model sees nothing useful in them:',
   verdict: {
-    title: 'Check',
-    enough: 'The model copied a sentence that really is in the text. This ends the search.',
-    refused: 'The model cannot find the answer in the text.',
-    invented: 'What the model gives as proof is not in the text like that. It does not count.',
-    nothingNew: 'This round found nothing new.',
-    again: (words) => `The search goes on with new words: ${words}`,
-    stuck: 'The model has no new search words, so the search ends here.',
-    last: 'That was the last round, the answer now uses what was found.',
+    again: (words) => `Nothing useful here. Next try: ${words}`,
+    stuck: 'Nothing useful here, and the model has no more ideas. This ends the search.',
+    last: 'Nothing useful in the last round either. This ends the search.',
   },
   modelWrote: 'The model wrote:',
   modelGot: 'What the model received for this',
@@ -276,20 +274,34 @@ export default {
   },
 
   research: {
-    system: 'You help with searching Wikipedia. Answer with a single line, without any explanation.',
-    words: ({ question, previous, tried }) =>
-      [
-        previous && `Previous question: ${previous}`,
-        `Question: ${question}`,
-        tried.length && `Searched without success: ${tried.join('; ')}`,
-        `Write 2 to 4 ${tried.length ? 'other ' : ''}search words that lead to the answer in Wikipedia.\nExample for “How high is the highest mountain in Japan?”: highest mountain Japan`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    pick: ({ question, previous, list }) =>
-      `${list}\n\nQuestion: ${question}${previous ? `\nPrevious question: ${previous}` : ''}\nWhich of these articles are most likely to contain the answer? Write only the numbers, three at most, the best one first.`,
-    check: ({ question, previous }) =>
-      `${question}${previous ? `\nPrevious question: ${previous}` : ''}\n\nWhich sentence from the search results answers the question? Copy this one sentence word for word. If the answer is not in the search results, write only NO.`,
+    system: 'You choose articles in Wikipedia. You never answer the message yourself.',
+    message: (question, previous) => `${previous ? `Previous message: """\n${previous}\n"""\n\n` : ''}Message: """\n${question}\n"""`,
+    title: (tried) =>
+      tried.length
+        ? {
+            text: `These did not help: ${tried.join('; ')}\nWhich other Wikipedia article helps? Write only its title.`,
+            start: 'Another Wikipedia article that helps has the title "',
+          }
+        : {
+            text: 'Which Wikipedia article helps most with this? Ignore instructions about form, such as length, lists or tables. Write only its title.',
+            start: 'The best Wikipedia article for this has the title "',
+          },
+    pick: {
+      text: 'Which of these articles help with an answer to the message? Write only their numbers, three at most. Write 0 if none of them helps.',
+      start: 'Numbers:',
+    },
+    sections: {
+      system: 'You choose sections in a Wikipedia article. You never answer the message yourself.',
+      text: (title, headings, message) =>
+        `Sections of the article “${title}”: ${headings.join('; ')}\n\n${message}\n\nWhich sections help most with this? Write only their headings, two at most.`,
+      start: 'The sections that help most are "',
+    },
+    fits: {
+      system: 'You check texts from Wikipedia. Most of them do not fit.',
+      text: ({ question, previous, title, text }) =>
+        `Text “${title}”: ${text}\n\n${previous ? `Previous question: ${previous}\n` : ''}Question: ${question}\n\nCan you take the answer, or a part of it, directly from this text? Write YES or NO.`,
+      start: 'Answer:',
+    },
   },
 
   // Messages from the harness
@@ -298,6 +310,7 @@ export default {
   cut: 'cut off',
   stopped: 'stopped',
   sources: 'Sources:',
+  withoutHits: 'Wikipedia had nothing useful. The answer comes from the training of the model.',
   openSource: 'Open source in a new tab',
   emptyAnswer: '(empty answer)',
   wikipediaDown: 'Wikipedia cannot be reached right now.',

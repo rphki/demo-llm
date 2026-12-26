@@ -107,6 +107,7 @@ function Messages({ session }) {
             )}
             {m.role === 'assistant' ? <Markdown text={m.text} sources={m.sources} /> : m.text}
             {m.sources?.length > 0 && <Sources sources={m.sources} />}
+            {m.note && <div class="meta">{m.note}</div>}
             {m.meta && <div class="meta">{m.meta}</div>}
           </div>
         ))}

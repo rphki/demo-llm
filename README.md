@@ -20,9 +20,8 @@ character it gets.
   attach one text document.
 - **Three levels of Wikipedia search.** *Off*: the model only knows what it learned in training. *Simple*: the app
   searches with the words of your question, reads up to five articles in full and picks the best matching sections.
-  *Agentic*: the model chooses the search words and the articles, then has to copy the sentence that answers the
-  question. The app checks whether that sentence really is in the text. If not, the search goes on, up to three
-  rounds. The *Search* tab shows every round, including what the model received and wrote.
+  *Agentic*: the model names the article that helps most, chooses its sections by their headings, picks other
+  articles from a list and sorts out what does not fit. If nothing is left, it tries again, up to three rounds. The *Search* tab shows every round, including what the model received and wrote.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
   *Grounding* tells the model to answer only with a source, *Spotlighting* marks foreign text and helps against
   prompt injection.

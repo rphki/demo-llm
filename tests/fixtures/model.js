@@ -85,8 +85,8 @@ const thoughts = {
 
 /** Bei der agentischen Suche. */
 const research = {
-  de: { words: 'Erfinder Büroklammer', pick: 'Nummer 4', check: 'Wer sie erfand, ist unklar.' },
-  en: { words: 'paper clip inventor', pick: 'Number 4', check: 'It is not clear who invented the paper clip.' },
+  de: { title: 'Büroklammer"', pick: '1, 4', sections: 'Geschichte" und', fits: 'NEIN' },
+  en: { title: 'Paper clip"', pick: '1, 4', sections: 'History" and', fits: 'NO' },
 };
 
 function answer({ task, question, hits, history, attachment, grounding, spotlighting }) {

@@ -52,7 +52,11 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
       extract: `Anfang von ${title}.`,
     }));
     const params = new URL(route.request().url()).searchParams;
-    const answer = params.get('generator') ? pages : [{ extract: params.get('pageids') === '4' ? article : 'Falscher Artikel.' }];
+    const answer = params.get('titles')
+      ? [pages[3]]
+      : params.get('generator')
+        ? pages
+        : [{ extract: params.get('pageids') === '4' ? article : 'Vaaler hat keine Büroklammer erfunden.' }];
     return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: answer } } });
   });
   await openChat(page);
@@ -60,12 +64,13 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
   await page.getByLabel('Deine Frage').fill('Wer hat die Büroklammer erfunden?');
   await page.getByRole('button', { name: 'Senden' }).click();
-  await expect(page.locator('.message.assistant')).toContainText('Das Modell überlegt sich Suchwörter');
-  await expect(page.locator('.verdict')).toContainText('Wer sie erfand, ist unklar.');
-  await expect(page.locator('#query')).toHaveValue('Erfinder Büroklammer');
+  await expect(page.locator('.message.assistant')).toContainText('Das Modell überlegt, welcher Artikel hilft');
+  await expect(page.locator('.verdict')).toContainText('Aussortiert');
+  await expect(page.locator('.verdict')).toContainText('Vaaler');
+  await expect(page.locator('#query')).toHaveValue('Büroklammer');
   await expect(page.locator('.round')).toContainText('Wer sie erfand, ist unklar.');
   await expect(page.locator('.round')).toContainText('Zur Auswahl standen 4 Artikel:');
-  await expect(page.locator('.round')).toContainText('Diesen Artikel hat die App ganz gelesen: Büroklammer');
+  await expect(page.locator('.round')).toContainText('Diese 2 Artikel hat die App ganz gelesen: Büroklammer, Vaaler');
   await expect(page.locator('.round')).not.toContainText('Verweise');
   await next(page, 'Weiter zum Kontext');
   await expect(page.locator('.block', { hasText: 'Regel: Quellen zuerst' })).toBeVisible();

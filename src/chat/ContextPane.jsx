@@ -188,7 +188,7 @@ function Search({ session, isPreview }) {
       </div>
     );
   }
-  const numbered = rounds.length > 1 || rounds.some((r) => r.asked || r.verdict);
+  const numbered = rounds.length > 1 || rounds.some((r) => r.asked || r.verdict || r.rejected.length);
   return (
     <div class="details" tabIndex={0} role="region" aria-label={t.search}>
       {!!run?.status && <p class="muted">{run.status}</p>}
@@ -199,12 +199,20 @@ function Search({ session, isPreview }) {
           <Asked asked={r.asked} />
           {r.found.length > r.articles.length && <Articles label={t.articlesFound(r.found.length)} articles={r.found} />}
           <Asked asked={r.picked} />
-          {r.picked && !r.picked.picks.length && <p class="muted">{t.noPicks}</p>}
+          {r.articles.some((a) => a.named) && r.found.length > 1 && <p>{t.namedArticle(r.articles.find((a) => a.named).title)}</p>}
           {r.articles.length > 0 && <Articles label={t.articlesRead(r.articles.length)} articles={r.articles} />}
+          {r.sections && <p>{t.sectionsChosen(r.articles.find((a) => a.named).title)}</p>}
+          <Asked asked={r.sections} />
           {r.hits.length > 0 && <p>{t.sectionsTaken}</p>}
           <Hits hits={r.hits} />
-          {!r.hits.length && (!run?.busy || i < rounds.length - 1) && <p class="muted">{t.nothingFound}</p>}
-          <Verdict verdict={r.verdict} />
+          {!r.hits.length && !r.rejected.length && (!run?.busy || i < rounds.length - 1) && <p class="muted">{t.nothingFound}</p>}
+          {r.rejected.length > 0 && (
+            <div class="verdict">
+              <Articles label={t.rejected} articles={r.rejected.filter((h, n) => r.rejected.findIndex((o) => o.href === h.href) === n)} />
+              <Asked asked={r.checked} />
+            </div>
+          )}
+          {r.verdict && <p>{r.verdict.last ? t.verdict.last : r.verdict.next ? t.verdict.again(r.verdict.next) : t.verdict.stuck}</p>}
         </section>
       ))}
       {docsQuery && (
@@ -260,23 +268,6 @@ const Asked = ({ asked }) =>
       </details>
     </div>
   ) : null;
-
-/** Was die Prüfung ergab: Beleg gefunden, erfundener Satz oder keine Antwort. */
-function Verdict({ verdict }) {
-  if (!verdict) return null;
-  if (verdict.last) return <p class="verdict">{t.verdict.last}</p>;
-  return (
-    <div class="verdict">
-      <p>
-        <strong>{t.verdict.title}: </strong>
-        {verdict.enough ? t.verdict.enough : !verdict.prompt ? t.verdict.nothingNew : verdict.refused ? t.verdict.refused : t.verdict.invented}
-      </p>
-      {verdict.enough && <blockquote>{verdict.evidence}</blockquote>}
-      {!verdict.enough && <p>{verdict.next ? t.verdict.again(verdict.next) : t.verdict.stuck}</p>}
-      <Asked asked={verdict} />
-    </div>
-  );
-}
 
 /** Das ganze Nachdenken der gezeigten Anfrage. */
 function Thinking({ session, isPreview }) {

@@ -2,17 +2,19 @@
 import { CONTEXT_SIZE, MAX_ANSWER, MAX_THINKING_ANSWER, SAMPLING, SEARCH_ROUNDS, THINKING_SAMPLING } from '../config.js';
 import { buildContext, estimateTokens, fitContext, sourcesOf, toMessages, toPrompt } from '../engine/context.js';
 import { DEFAULT_MODEL } from '../engine/models.js';
-import { askForEvidence, askForPicks, askForWords, contains } from '../engine/research.js';
+import { askForPicks, askForSections, askForTitle, askIfFits } from '../engine/research.js';
 import { serverRequest } from '../engine/server.js';
 import { splitThinking } from '../engine/thinking.js';
-import { queryFor, searchFiles } from '../engine/search.js';
+import { bestSections, chosenSections, headingsOf, queryFor, searchFiles } from '../engine/search.js';
 import { num, setLang, t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
 
-const MAX_WIKIPEDIA_HITS = 4;
+const MAX_WIKIPEDIA_HITS = 5;
 // So viele Artikel findet die Suche. Einfach liest die App alle, agentisch wählt das Modell aus.
 const FOUND = { simple: 5, agentic: 10 };
-const READ_WITHOUT_CHOICE = 3;
+const MAX_READ = 3;
+// So viele Abschnitte prüft das Modell je Runde höchstens.
+const MAX_CHECKS = 5;
 
 const maxAnswer = (thinking) => (thinking ? MAX_THINKING_ANSWER : MAX_ANSWER);
 
@@ -213,17 +215,17 @@ export class Session {
     return () => this.turn === turn && this.searchId === id && this.state.run?.stage === 'search';
   }
 
-  /** Suchwörter für eine weitere Runde, sofern das Modell eine will und noch eine frei ist. */
+  /** Suchwörter für eine weitere Runde, sofern die letzte nichts gebracht hat und noch eine frei ist. */
   get nextWords() {
     const rounds = this.state.run?.rounds ?? [];
     return rounds.length < SEARCH_ROUNDS ? (rounds.at(-1)?.verdict?.next ?? '') : '';
   }
 
   get nextRound() {
-    return { query: this.nextWords, by: 'model', asked: this.state.run.rounds.at(-1).verdict.askedWords };
+    return { query: this.nextWords, by: this.state.run.rounds.at(-1).verdict.by, asked: this.state.run.rounds.at(-1).verdict.asked };
   }
 
-  /** Ändert die laufende Runde und trägt die Fundstellen aller Runden zusammen, die mit dem Beleg zuerst, dann die neuesten. */
+  /** Ändert die laufende Runde und trägt die Fundstellen aller Runden zusammen, die neuesten zuerst. */
   patchRound(patch) {
     const { run } = this.state;
     const rounds = [...run.rounds.slice(0, -1), { ...run.rounds.at(-1), ...patch }];
@@ -233,8 +235,6 @@ export class Session {
   collect(rounds, docs) {
     const found = rounds.toReversed().flatMap((r) => r.hits);
     const wiki = found.filter((h, i) => found.findIndex((o) => o.text === h.text) === i).slice(0, MAX_WIKIPEDIA_HITS);
-    const evidence = rounds.at(-1)?.verdict?.evidence;
-    if (evidence) wiki.sort((a, b) => contains(b.text, evidence) - contains(a.text, evidence));
     return { docs, hits: [...wiki, ...docs] };
   }
 
@@ -273,66 +273,103 @@ export class Session {
     if (this.asking) this.model.stop();
   }
 
-  /** Fällt dem Modell nichts ein, sucht die App mit den Wörtern der Frage. */
+  /**
+   * Das Modell nennt einen Artikel. Fällt ihm nichts Neues ein, sucht die App mit den Wörtern der Frage.
+   * @returns {Promise<{query: string, by: string, asked: object?}>} query ist leer, wenn alles schon versucht ist
+   */
   async chooseWords(live) {
     this.patchRun({ status: t.searchStatus.words });
-    const { query } = this.state.run;
-    const asked = await this.ask(askForWords, {}, live);
-    return asked?.words ? { query: asked.words, by: 'model', asked } : { query, by: 'app', asked };
+    const { query, rounds } = this.state.run;
+    const isNew = (words) => !!words && !rounds.some((r) => r.query.toLowerCase() === words.toLowerCase());
+    const asked = await this.ask(askForTitle, {}, live);
+    if (isNew(asked?.title)) return { query: asked.title, by: 'model', asked };
+    return { query: isNew(query) ? query : '', by: 'app', asked };
   }
 
   async searchRound({ query, by, asked = null }, live) {
     const { run, wikipedia } = this.state;
+    const agentic = wikipedia === 'agentic';
     const status = run.rounds.length ? t.searchStatus.again : t.searchStatus.searching;
-    this.patchRun({ status: query && status(query), rounds: [...run.rounds, { query, by, asked, found: [], picked: null, articles: [], hits: [], verdict: null }] });
+    const round = { query, by, asked, found: [], picked: null, articles: [], sections: null, hits: [], rejected: [], checked: null, verdict: null };
+    this.patchRun({ status: query && status(query), rounds: [...run.rounds, round] });
     try {
-      // Was schon gelesen ist, steht in den Fundstellen der früheren Runden.
+      // Was schon gelesen ist, braucht keine zweite Runde.
       const known = run.rounds.flatMap((r) => r.articles.map((a) => a.href));
       const found = (await this.wikipedia.find(query, FOUND[wikipedia])).filter((a) => !known.includes(a.href));
       if (!live()) return;
       this.patchRound({ found });
-      const articles = wikipedia === 'agentic' ? await this.chooseArticles(found, live) : found;
+      const articles = agentic ? await this.chooseArticles(found, live) : found;
       if (!live()) return;
       this.patchRound({ articles });
       if (articles.length) this.patchRun({ status: t.searchStatus.reading(articles.length) });
-      const hits = await this.wikipedia.read(articles, `${query} ${run.question}`);
+      const texts = await this.wikipedia.read(articles);
       if (!live()) return;
-      this.patchRound({ hits });
+      if (agentic) await this.chooseSections(texts, live);
+      else this.patchRound({ hits: bestSections(texts, query, MAX_WIKIPEDIA_HITS) });
     } catch {
       if (live()) this.addProblem(t.wikipediaDown);
       return;
     }
-    if (wikipedia === 'agentic') await this.judge(live);
+    if (agentic && live()) await this.judge(live);
   }
 
-  /** Das Modell wählt aus, was die App liest. Bei wenigen Artikeln oder ohne brauchbare Antwort liest sie die ersten. */
+  /** Den Artikel, den das Modell genannt hat, liest die App immer. Dazu wählt es aus den übrigen aus. */
   async chooseArticles(found, live) {
-    const first = found.slice(0, READ_WITHOUT_CHOICE);
-    if (found.length <= READ_WITHOUT_CHOICE) return first;
+    if (found.length <= 1) return found;
     this.patchRun({ status: t.searchStatus.choosing });
     const picked = await this.ask(askForPicks, { articles: found }, live);
-    if (!live()) return first;
+    if (!live()) return [];
     this.patchRound({ picked });
-    return picked?.picks.length ? picked.picks.map((n) => found[n - 1]) : first;
+    const picks = (picked?.picks ?? []).map((n) => found[n - 1]);
+    const named = found.filter((a) => a.named);
+    const chosen = [...named, ...picks.filter((a) => !a.named)];
+    return (chosen.length ? chosen : found).slice(0, MAX_READ);
   }
 
-  /** Reichen die Fundstellen? In der letzten Runde fragt niemand mehr, denn weitergesucht wird dann ohnehin nicht. */
-  async judge(live) {
-    const { run } = this.state;
-    if (run.rounds.length === SEARCH_ROUNDS) return this.patchRound({ verdict: { last: true } });
-    let verdict = { enough: false };
-    if (run.rounds.at(-1).hits.length) {
-      this.patchRun({ status: t.searchStatus.checking });
-      verdict = await this.ask(askForEvidence, { hits: run.hits.filter((h) => h.kind === 'hits') }, live);
-      if (!live()) return;
-      if (!verdict || verdict.enough) return this.patchRound({ verdict });
+  /**
+   * Im genannten Artikel wählt das Modell die Abschnitte nach ihren Überschriften aus.
+   * Abschnitte aus den übrigen Artikeln prüft es einzeln, unpassende kommen nicht in den Kontext.
+   */
+  async chooseSections(texts, live) {
+    const { articles, query } = this.state.run.rounds.at(-1);
+    const words = `${query} ${this.state.run.query}`;
+    const { href } = articles.find((a) => a.named) ?? {};
+    const article = texts.find((a) => a.href === href);
+    const hits = [];
+    if (article) {
+      const headings = headingsOf(article.text);
+      let sections = null;
+      if (headings.length) {
+        this.patchRun({ status: t.searchStatus.sections(article.title) });
+        sections = await this.ask(askForSections, { article, headings }, live);
+        if (!live()) return;
+      }
+      hits.push(...(sections?.names.length ? chosenSections(article, sections.names, words) : bestSections([article], words, 3)));
+      this.patchRound({ sections, hits: [...hits] });
     }
-    this.patchRun({ status: t.searchStatus.words });
-    const askedWords = await this.ask(askForWords, {}, live);
-    if (!live()) return;
-    const tried = run.rounds.map((r) => r.query.toLowerCase());
-    const next = askedWords?.words ?? '';
-    this.patchRound({ verdict: { ...verdict, askedWords, next: tried.includes(next.toLowerCase()) ? '' : next } });
+    const others = bestSections(
+      texts.filter((a) => a !== article),
+      words,
+      MAX_CHECKS,
+    );
+    const rejected = [];
+    for (const section of others) {
+      if (hits.length >= MAX_WIKIPEDIA_HITS) return;
+      this.patchRun({ status: t.searchStatus.checking(section.title) });
+      const checked = await this.ask(askIfFits, { section }, live);
+      if (!live()) return;
+      (checked?.fits ? hits : rejected).push(section);
+      this.patchRound({ hits: [...hits], rejected: [...rejected], checked: checked ?? this.state.run.rounds.at(-1).checked });
+    }
+  }
+
+  /** Ist nichts Passendes dabei, sucht das Modell einen anderen Artikel. */
+  async judge(live) {
+    const { rounds } = this.state.run;
+    if (rounds.at(-1).hits.length) return;
+    if (rounds.length === SEARCH_ROUNDS) return this.patchRound({ verdict: { next: '', last: true } });
+    const { query, by, asked } = await this.chooseWords(live);
+    if (live()) this.patchRound({ verdict: { next: query, by, asked } });
   }
 
   /** Im Schrittmodus: eine weitere Runde mit den Wörtern des Modells. */
@@ -449,6 +486,7 @@ export class Session {
       record: thinking ? this.state.records.length : null,
       thinkingTokens,
       sources: sourcesOf(run.parts),
+      note: this.state.wikipedia !== 'off' && !run.input.hits.length && !run.input.attachment ? t.withoutHits : '',
       meta: t.tokenMeta(num(tokensIn), num(tokensOut)) + cut,
     };
     const messages = [...run.before, { role: 'user', text: run.question }, answer];

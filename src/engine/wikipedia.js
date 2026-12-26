@@ -1,5 +1,5 @@
 import { lang } from '../i18n/index.js';
-import { bestSections } from './search.js';
+import { keywords, stem } from './search.js';
 
 // Abschnitte am Ende eines Artikels, in denen nur Verweise stehen.
 const APPENDIX = /^(einzelnachweise|weblinks|literatur|siehe auch|anmerkungen|quellen|references|external links|further reading|see also|notes|bibliography|sources)$/i;
@@ -13,36 +13,47 @@ async function request(params, signal) {
   return data.query?.pages ?? [];
 }
 
-const search = async (gsrsearch, limit, signal) =>
-  (
-    await request(
-      {
-        generator: 'search',
-        gsrsearch,
-        gsrlimit: String(limit),
-        gsrnamespace: '0',
-        prop: 'info|extracts',
-        inprop: 'url',
-        exintro: '1',
-        explaintext: '1',
-        exchars: '160',
-        exlimit: 'max',
-      },
-      signal,
-    )
-  )
-    .sort((a, b) => a.index - b.index)
+// Zu jedem Artikel gleich den Anfang. Seiten, die nur Bedeutungen aufzählen, fallen weg.
+const PREVIEW = { prop: 'info|extracts|pageprops', ppprop: 'disambiguation', inprop: 'url', exintro: '1', explaintext: '1', exchars: '160', exlimit: 'max' };
+
+const articlesFrom = (pages) =>
+  pages
+    .filter((p) => p.pageid && !(p.pageprops && 'disambiguation' in p.pageprops))
     .map((p) => ({ id: p.pageid, title: p.title, href: p.fullurl, preview: (p.extract ?? '').replace(/\s+/g, ' ').trim() }));
 
+const search = async (gsrsearch, limit, signal) => {
+  const pages = await request({ generator: 'search', gsrsearch, gsrlimit: String(limit), gsrnamespace: '0', ...PREVIEW }, signal);
+  return articlesFrom(pages.sort((a, b) => a.index - b.index));
+};
+
+/** Der Artikel mit genau diesem Titel, auch über eine Weiterleitung. */
+const lookUp = async (titles, signal) => articlesFrom(await request({ titles, redirects: '1', ...PREVIEW }, signal));
+
+const sameWords = (a, b) => {
+  const [x, y] = [a, b].map((text) => [...new Set(keywords(text).map(stem))].sort().join(' '));
+  return x === y;
+};
+
 /**
- * Sucht Artikel, erst mit allen Wörtern zusammen, ohne Treffer dann mit irgendeinem davon.
- * @returns {Promise<{id: number, title: string, href: string, preview: string}[]>} beste zuerst
+ * Sucht Artikel, erst mit allen Wörtern zusammen, dann füllen Artikel mit einzelnen Wörtern auf.
+ * Gibt es einen Artikel, der so heißt wie die Suche, steht er vorn und ist mit named markiert.
+ * @returns {Promise<{id: number, title: string, href: string, preview: string, named: boolean}[]>} beste zuerst
  */
 export async function findArticles(query, limit, signal) {
-  const words = query.trim().split(/\s+/).filter(Boolean);
+  const words = query.match(/[\p{L}\p{N}]+(?:[-.’'][\p{L}\p{N}]+)*/gu) ?? [];
   if (!words.length) return [];
-  const found = await search(words.join(' '), limit, signal);
-  return found.length || words.length < 2 ? found : search(words.join(' OR '), limit, signal);
+  const [exact, all] = await Promise.all([lookUp(query.replace(/[|#<>[\]{}]/g, ' ').trim(), signal), search(words.join(' '), limit, signal)]);
+  const found = [...exact, ...all];
+  if (found.length < limit && words.length > 1) {
+    const important = keywords(query);
+    found.push(...(await search((important.length ? important : words).join(' OR '), limit, signal)));
+  }
+  const named = (exact[0] ?? found.find((a) => sameWords(a.title, query)))?.id;
+  return found
+    .filter((a, i) => found.findIndex((b) => b.id === a.id) === i)
+    .map((a) => ({ ...a, named: a.id === named }))
+    .sort((a, b) => b.named - a.named)
+    .slice(0, limit);
 }
 
 /** Überschriften bekommen die Form, an der search.js Texte teilt. Der Anhang fällt weg. */
@@ -68,10 +79,10 @@ async function readArticle({ id, title, href }, signal) {
   return { title, href, text: cleanArticle(page?.extract ?? '') };
 }
 
-/** Liest Artikel ganz und liefert die Abschnitte, die am besten zu den Suchwörtern passen. */
-export async function readArticles(articles, query, signal) {
+/** Liest Artikel ganz. Einzelne Fehlschläge fallen weg. */
+export async function readArticles(articles, signal) {
   const read = await Promise.allSettled(articles.map((a) => readArticle(a, signal)));
   const texts = read.filter((r) => r.status === 'fulfilled').map((r) => r.value);
   if (articles.length && !texts.length) throw read[0].reason;
-  return bestSections(texts, query);
+  return texts;
 }

@@ -120,71 +120,65 @@ describe('Session', () => {
     expect(session.state.records[1].thinking).toBe('');
   });
   describe('agentische Suche', () => {
-    const article = (n) => ({ kind: 'hits', title: `Artikel ${n}`, href: `https://x/${n}`, preview: `Anfang ${n}`, text: `Das ist der Text ${n}.` });
+    const article = (n, named = false) => ({ kind: 'hits', title: `Artikel ${n}`, href: `https://x/${n}`, preview: `Anfang ${n}`, text: `Text ${n}.`, named });
     /** Das Modell sagt der Reihe nach diese Zeilen, danach antwortet es normal. */
     const agent = (lines, find = async (query) => (query === 'nichts' ? [] : [article(query)])) => {
       const wikipedia = { find: vi.fn(find), read: vi.fn(async (found) => found) };
       const all = start({ wikipedia });
       lines.forEach((text) => all.model.generate.mockResolvedValueOnce({ text }));
-      return { ...all, queries: () => wikipedia.find.mock.calls.map(([q]) => q), read: () => wikipedia.read.mock.calls.map(([found]) => found.map((a) => a.title)) };
+      const context = () => all.session.state.records[0].parts.filter((p) => p.kind === 'hits').map((p) => p.name);
+      return {
+        ...all,
+        context,
+        queries: () => wikipedia.find.mock.calls.map(([q]) => q),
+        read: () => wikipedia.read.mock.calls.map(([found]) => found.map((a) => a.title)),
+      };
     };
     const agentic = { wikipedia: 'agentic' };
     const ten = async () => Array.from({ length: 10 }, (_, i) => article(i + 1));
 
-    it('hört auf, sobald das Modell einen echten Satz als Beleg nennt', async () => {
-      const { session, model, ask, queries } = agent(['Suchwörter: Kanzler 2026', '„Das ist der Text Kanzler 2026.“']);
+    it('liest den genannten Artikel ohne weitere Prüfung und gibt den Anfang der Antwort vor', async () => {
+      const { model, ask, queries, context } = agent(['Kanzler"'], async (q) => [article(q, true)]);
       await ask(EXAMPLES[0], agentic);
-      expect(queries()).toEqual(['Kanzler 2026']);
-      expect(session.state.records[0].rounds).toMatchObject([{ by: 'model', verdict: { enough: true, evidence: 'Das ist der Text Kanzler 2026.' } }]);
-      const [first, second] = model.generate.mock.calls.map(([c]) => c.prompt);
-      expect(first).toContain(EXAMPLES[0].q);
-      expect(first).toContain(String(new Date().getFullYear()));
-      expect(second).toContain('Das ist der Text Kanzler 2026.');
+      expect(queries()).toEqual(['Kanzler']);
+      expect(context()).toEqual(['Artikel Kanzler']);
+      expect(model.generate).toHaveBeenCalledTimes(2);
+      const { prompt } = model.generate.mock.calls[0][0];
+      expect(prompt).toContain(EXAMPLES[0].q);
+      expect(prompt).toContain(String(new Date().getFullYear()));
+      expect(prompt.endsWith('hat den Titel "')).toBe(true);
     });
-    it('liest nur die Artikel, die das Modell auswählt', async () => {
-      const { model, ask, read } = agent(['eins', '7, 2 und 99', 'Das ist der Text 2.'], ten);
+    it('liest den genannten und die ausgewählten Artikel und sortiert Unpassendes aus', async () => {
+      const { session, model, ask, read, context } = agent(['eins', '7, 2 und 99', 'NEIN', 'JA'], async () => [article(0, true), ...(await ten()).slice(1)]);
       await ask(EXAMPLES[0], agentic);
-      expect(read()).toEqual([['Artikel 7', 'Artikel 2']]);
+      expect(read()).toEqual([['Artikel 0', 'Artikel 7', 'Artikel 2']]);
       expect(model.generate.mock.calls[1][0].prompt).toContain('10. Artikel 10: Anfang 10');
+      expect(context()).toEqual(['Artikel 0', 'Artikel 2']);
+      expect(session.state.records[0].rounds[0].rejected.map((s) => s.title)).toEqual(['Artikel 7']);
     });
-    it('liest ohne brauchbare Auswahl die ersten drei, in der nächsten Runde nur Neues', async () => {
-      const { session, ask, read } = agent(['eins', 'keine Ahnung', 'NEIN', 'zwei', '1', 'Das ist der Text 4.'], ten);
+    it('sucht einen anderen Artikel, wenn nichts passt, und liest nur Neues', async () => {
+      const { ask, read, queries, context } = agent(['eins', '0', 'NEIN', 'NEIN', 'NEIN', 'zwei', '1', 'JA'], ten);
       await ask(EXAMPLES[0], agentic);
+      expect(queries()).toEqual(['eins', 'zwei']);
       expect(read()).toEqual([['Artikel 1', 'Artikel 2', 'Artikel 3'], ['Artikel 4']]);
-      const { parts } = session.state.records[0];
-      expect(parts.filter((p) => p.kind === 'hits').map((p) => p.name)).toEqual(['Artikel 4', 'Artikel 1', 'Artikel 2', 'Artikel 3']);
+      expect(context()).toEqual(['Artikel 4']);
     });
-    it('stellt die Fundstelle mit dem Beleg nach vorn', async () => {
-      const { session, ask } = agent(['eins', '1 2 3', 'Das ist der Text 3.'], ten);
-      await ask(EXAMPLES[0], agentic);
-      expect(session.state.records[0].parts.find((p) => p.kind === 'hits').name).toBe('Artikel 3');
-    });
-    it('sucht nach Nein oder einem erfundenen Satz weiter, höchstens dreimal', async () => {
-      const { session, model, ask, queries } = agent(['eins', 'NEIN', 'zwei', 'Diesen Satz gibt es gar nicht.', 'drei']);
-      await ask(EXAMPLES[0], agentic);
+    it('hört nach drei Runden auf und nimmt dann keine Quelle', async () => {
+      const { session, ask, queries, context } = agent(['eins', 'NEIN', 'zwei', 'NEIN', 'drei', 'NEIN']);
+      const answer = await ask(EXAMPLES[0], agentic);
       expect(queries()).toEqual(['eins', 'zwei', 'drei']);
-      expect(model.generate).toHaveBeenCalledTimes(6);
-      const { rounds, parts } = session.state.records[0];
-      expect(rounds).toMatchObject([
-        { verdict: { refused: true } },
-        { verdict: { refused: false, enough: false }, asked: { text: 'zwei' } },
-        { verdict: { last: true } },
-      ]);
-      expect(parts.filter((p) => p.kind === 'hits').map((p) => p.name)).toEqual(['Artikel drei', 'Artikel zwei', 'Artikel eins']);
+      expect(context()).toEqual([]);
+      expect(answer).toMatchObject({ sources: [], note: t.withoutHits });
+      expect(session.state.records[0].rounds[2].verdict.last).toBe(true);
     });
-    it('fragt ohne Treffer gleich nach anderen Wörtern und hört bei Wiederholungen auf', async () => {
-      const { session, ask, queries } = agent(['nichts', 'zwei', 'NEIN', 'nichts']);
+    it('nimmt bei Wiederholungen die Wörter der Frage und hört dann auf', async () => {
+      const { session, ask, queries } = agent(['nichts', 'Nichts', 'NEIN', 'nichts']);
       await ask(EXAMPLES[0], agentic);
-      expect(queries()).toEqual(['nichts', 'zwei']);
-      expect(session.state.records[0].rounds[1].verdict).toMatchObject({ enough: false, next: '' });
-    });
-    it('sucht mit den Wörtern der Frage, wenn dem Modell nichts einfällt', async () => {
-      const { ask, queries } = agent(['', 'Das ist der Text Büroklammer erfunden.']);
-      await ask(EXAMPLES[0], agentic);
-      expect(queries()).toEqual(['Büroklammer erfunden']);
+      expect(queries()).toEqual(['nichts', 'Büroklammer erfunden']);
+      expect(session.state.records[0].rounds).toMatchObject([{ by: 'model' }, { by: 'app', verdict: { next: '' } }]);
     });
     it('hält im Schrittmodus nach jeder Runde und prüft geänderte Wörter neu', async () => {
-      const { session, queries } = agent(['eins', 'NEIN', 'zwei', 'NEIN', 'vier', 'Das ist der Text vier.']);
+      const { session, queries } = agent(['eins', 'NEIN', 'zwei', 'NEIN', 'vier', 'JA']);
       prepare(session, EXAMPLES[0]);
       session.change({ ...agentic, step: true });
       await session.send();
@@ -192,7 +186,7 @@ describe('Session', () => {
       await session.retry('drei');
       expect(session.state.run.rounds).toMatchObject([{ query: 'drei', by: 'you' }]);
       session.next();
-      await vi.waitFor(() => expect(session.state.run.rounds[1]?.verdict).toBeTruthy());
+      await vi.waitFor(() => expect(session.state.run.rounds[1]?.hits).toHaveLength(1));
       expect(queries()).toEqual(['eins', 'drei', 'vier']);
       await vi.waitFor(() => expect(session.state.run.busy).toBe(false));
       session.next();

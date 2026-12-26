@@ -14,6 +14,9 @@ describe('Suche', () => {
     expect(queryFor('Und wann war das?', 'Wer hat die Büroklammer erfunden?')).toBe('Büroklammer erfunden');
     expect(queryFor('Und wann war das?')).toBe('');
   });
+  it('lässt Vorgaben zur Form der Antwort weg', () => {
+    expect(queryFor('Was kann man in Paphos (Zypern) sehen?\nSchreibe eine Einleitung.\nDanach eine Liste mit 8 Punkten.')).toBe('Paphos Zypern sehen');
+  });
   it('findet Beugungen und Zusammensetzungen', () => {
     const files = [{ name: 'a', text: 'Alle haben 30 Urlaubstage.' }];
     expect(searchFiles(files, 'Urlaub')).toHaveLength(1);

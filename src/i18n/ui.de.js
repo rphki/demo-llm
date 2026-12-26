@@ -106,7 +106,7 @@ export default {
   wikipediaLevels: {
     off: ['Aus', 'Das Modell antwortet nur mit dem, was es im Training gelernt hat.'],
     simple: ['Einfach', 'Die App sucht mit den Wörtern deiner Frage.'],
-    agentic: ['Agentisch', 'Das Modell wählt Suchwörter und Artikel, belegt die Antwort im Text und sucht bis zu dreimal. Das dauert länger.'],
+    agentic: ['Agentisch', 'Das Modell wählt Artikel und Abschnitte, sortiert Unpassendes aus und sucht bis zu dreimal. Das dauert länger.'],
   },
   history: 'Verlauf',
   grounding: 'Grounding',
@@ -127,12 +127,13 @@ export default {
   writing: 'Das Modell schreibt …',
   searching: 'Die App sucht …',
   searchStatus: {
-    words: 'Das Modell überlegt sich Suchwörter …',
+    words: 'Das Modell überlegt, welcher Artikel hilft …',
     searching: (words) => `Sucht nach: ${words}`,
     again: (words) => `Reicht noch nicht, sucht weiter: ${words}`,
     reading: (n) => `Liest ${n} Artikel …`,
     choosing: 'Das Modell wählt Artikel aus …',
-    checking: 'Das Modell sucht die Antwort im Text …',
+    sections: (title) => `Das Modell wählt Abschnitte aus: ${title}`,
+    checking: (title) => `Das Modell prüft: ${title}`,
   },
   preparing: 'Die App stellt den Kontext zusammen …',
   continueRight: 'Rechts geht es Schritt für Schritt weiter.',
@@ -211,19 +212,16 @@ export default {
   round: (n) => `Runde ${n}`,
   wordsBy: { app: 'aus deiner Frage', model: 'vom Modell', you: 'von dir' },
   articlesFound: (n) => `Zur Auswahl standen ${n} Artikel:`,
-  noPicks: 'Das war keine brauchbare Auswahl, darum liest die App die ersten drei.',
+  namedArticle: (title) => `Der Artikel „${title}“ passt zum genannten Titel, darum liest die App ihn auf jeden Fall.`,
   articlesRead: (n) => (n === 1 ? 'Diesen Artikel hat die App ganz gelesen:' : `Diese ${n} Artikel hat die App ganz gelesen:`),
+  sectionsChosen: (title) => `Das Modell sah die Überschriften von „${title}“ und wählte daraus Abschnitte.`,
   sectionsTaken: 'Daraus die passendsten Abschnitte:',
   nothingFound: 'Kein Treffer.',
+  rejected: 'Aussortiert, weil das Modell darin nichts Passendes sieht:',
   verdict: {
-    title: 'Prüfung',
-    enough: 'Das Modell hat einen Satz abgeschrieben, der wirklich im Text steht. Damit ist die Suche fertig.',
-    refused: 'Das Modell findet die Antwort nicht im Text.',
-    invented: 'Was das Modell als Beleg nennt, steht so nicht im Text. Das zählt nicht.',
-    nothingNew: 'Diese Runde hat nichts Neues gebracht.',
-    again: (words) => `Weiter geht es mit neuen Suchwörtern: ${words}`,
-    stuck: 'Neue Suchwörter fallen dem Modell keine ein, darum endet die Suche hier.',
-    last: 'Das war die letzte Runde, jetzt wird mit dem Gefundenen geantwortet.',
+    again: (words) => `Nichts Passendes dabei. Nächster Versuch: ${words}`,
+    stuck: 'Nichts Passendes dabei, und mehr fällt dem Modell nicht ein. Damit endet die Suche.',
+    last: 'Auch in der letzten Runde war nichts Passendes dabei. Damit endet die Suche.',
   },
   modelWrote: 'Das Modell schrieb:',
   modelGot: 'Das bekam das Modell dafür',
@@ -276,20 +274,34 @@ export default {
   },
 
   research: {
-    system: 'Du hilfst bei der Suche in Wikipedia. Antworte mit einer einzigen Zeile, ohne Erklärung.',
-    words: ({ question, previous, tried }) =>
-      [
-        previous && `Vorige Frage: ${previous}`,
-        `Frage: ${question}`,
-        tried.length && `Ohne Erfolg gesucht: ${tried.join('; ')}`,
-        `Schreibe 2 bis 4 ${tried.length ? 'andere ' : ''}Suchwörter, mit denen man in Wikipedia die Antwort findet.\nBeispiel für „Wie hoch ist der höchste Berg Japans?“: höchster Berg Japan`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    pick: ({ question, previous, list }) =>
-      `${list}\n\nFrage: ${question}${previous ? `\nVorige Frage: ${previous}` : ''}\nIn welchen dieser Artikel steht am ehesten die Antwort? Schreibe nur die Nummern, höchstens drei, die beste zuerst.`,
-    check: ({ question, previous }) =>
-      `${question}${previous ? `\nVorige Frage: ${previous}` : ''}\n\nWelcher Satz aus den Fundstellen beantwortet die Frage? Schreibe diesen einen Satz Wort für Wort ab. Steht die Antwort nicht in den Fundstellen, schreibe nur NEIN.`,
+    system: 'Du wählst Artikel in Wikipedia aus. Du beantwortest die Nachricht nie selbst.',
+    message: (question, previous) => `${previous ? `Vorige Nachricht: """\n${previous}\n"""\n\n` : ''}Nachricht: """\n${question}\n"""`,
+    title: (tried) =>
+      tried.length
+        ? {
+            text: `Diese haben nicht geholfen: ${tried.join('; ')}\nWelcher andere Wikipedia-Artikel hilft? Schreibe nur seinen Titel.`,
+            start: 'Ein anderer Wikipedia-Artikel, der hilft, hat den Titel "',
+          }
+        : {
+            text: 'Welcher Wikipedia-Artikel hilft dafür am meisten? Vorgaben zur Form wie Länge, Listen oder Tabellen sind egal. Schreibe nur seinen Titel.',
+            start: 'Der beste Wikipedia-Artikel dafür hat den Titel "',
+          },
+    pick: {
+      text: 'Welche dieser Artikel helfen bei einer Antwort auf die Nachricht? Schreibe nur ihre Nummern, höchstens drei. Schreibe 0, wenn keiner hilft.',
+      start: 'Nummern:',
+    },
+    sections: {
+      system: 'Du wählst Abschnitte in einem Wikipedia-Artikel aus. Du beantwortest die Nachricht nie selbst.',
+      text: (title, headings, message) =>
+        `Abschnitte des Artikels „${title}“: ${headings.join('; ')}\n\n${message}\n\nWelche Abschnitte helfen dafür am meisten? Schreibe nur ihre Überschriften, höchstens zwei.`,
+      start: 'Am meisten helfen die Abschnitte "',
+    },
+    fits: {
+      system: 'Du prüfst Texte aus Wikipedia. Die meisten passen nicht.',
+      text: ({ question, previous, title, text }) =>
+        `Text „${title}“: ${text}\n\n${previous ? `Vorige Frage: ${previous}\n` : ''}Frage: ${question}\n\nKann man die Antwort oder einen Teil davon direkt aus diesem Text entnehmen? Schreibe JA oder NEIN.`,
+      start: 'Antwort:',
+    },
   },
 
   // Meldungen des Harness
@@ -298,6 +310,7 @@ export default {
   cut: 'abgeschnitten',
   stopped: 'angehalten',
   sources: 'Quellen:',
+  withoutHits: 'Wikipedia lieferte nichts Passendes. Die Antwort stammt aus dem Training des Modells.',
   openSource: 'Quelle in neuem Tab öffnen',
   emptyAnswer: '(leere Antwort)',
   wikipediaDown: 'Wikipedia ist gerade nicht erreichbar.',

@@ -184,7 +184,6 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .asked { font-size: 14px; }
 .asked summary { padding: 4px 0; color: var(--link); font-weight: 600; cursor: pointer; }
 .asked pre { margin-top: 6px; }
-.verdict blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); }
 .verdict { padding: 10px 14px; border-radius: 10px; background: var(--soft); box-shadow: inset 4px 0 0 var(--sys); }
 .block { padding: 12px 14px; border-radius: 10px; background: var(--soft); }
 .block-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
