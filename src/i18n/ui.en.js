@@ -106,7 +106,7 @@ export default {
   wikipediaLevels: {
     off: ['Off', 'The model only answers with what it learned in training.'],
     simple: ['Simple', 'The app searches with the words of your question.'],
-    agentic: ['Agentic', 'The model chooses the search words, checks the results and searches up to three times. This takes longer.'],
+    agentic: ['Agentic', 'The model chooses search words and articles, proves the answer with the text and searches up to three times. This takes longer.'],
   },
   history: 'History',
   grounding: 'Grounding',
@@ -131,7 +131,8 @@ export default {
     searching: (words) => `Searching for: ${words}`,
     again: (words) => `Not enough yet, searching again: ${words}`,
     reading: (n) => `Reading ${n} ${n === 1 ? 'article' : 'articles'} …`,
-    checking: 'The model is checking whether that is enough …',
+    choosing: 'The model is choosing articles …',
+    checking: 'The model is looking for the answer in the text …',
   },
   preparing: 'The app is putting the context together …',
   continueRight: 'Continue step by step on the right.',
@@ -209,14 +210,19 @@ export default {
   searchWords: 'Search words',
   round: (n) => `Round ${n}`,
   wordsBy: { app: 'from your question', model: 'from the model', you: 'from you' },
+  articlesFound: (n) => `These ${n} articles were available:`,
+  noPicks: 'That was not a usable choice, so the app reads the first three.',
   articlesRead: (n) => (n === 1 ? 'The app read this article in full:' : `The app read these ${n} articles in full:`),
   sectionsTaken: 'The best matching sections:',
   nothingFound: 'Nothing found.',
   verdict: {
-    title: 'The model decides',
-    enough: 'This is enough for the answer.',
-    again: (words) => `This is not enough. New search words: ${words}`,
-    stuck: 'This is not enough, but it has no new search words either.',
+    title: 'Check',
+    enough: 'The model copied a sentence that really is in the text. This ends the search.',
+    refused: 'The model cannot find the answer in the text.',
+    invented: 'What the model gives as proof is not in the text like that. It does not count.',
+    nothingNew: 'This round found nothing new.',
+    again: (words) => `The search goes on with new words: ${words}`,
+    stuck: 'The model has no new search words, so the search ends here.',
     last: 'That was the last round, the answer now uses what was found.',
   },
   modelWrote: 'The model wrote:',
@@ -280,8 +286,10 @@ export default {
       ]
         .filter(Boolean)
         .join('\n'),
-    check: ({ question, tried }) =>
-      `${question}\n\nSearched for: ${tried.join('; ')}\nIs the answer to the question in the search results? Write YES if it is there. Otherwise write NO: followed by 2 to 4 other search words.`,
+    pick: ({ question, previous, list }) =>
+      `${list}\n\nQuestion: ${question}${previous ? `\nPrevious question: ${previous}` : ''}\nWhich of these articles are most likely to contain the answer? Write only the numbers, three at most, the best one first.`,
+    check: ({ question, previous }) =>
+      `${question}${previous ? `\nPrevious question: ${previous}` : ''}\n\nWhich sentence from the search results answers the question? Copy this one sentence word for word. If the answer is not in the search results, write only NO.`,
   },
 
   // Messages from the harness

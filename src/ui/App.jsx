@@ -8,7 +8,7 @@ import { readLinkedFolder } from '../engine/files.js';
 import { createModel } from '../engine/model.js';
 import { downloadedModels, rememberLoaded, saveChoice, savedChoice, webllmId } from '../engine/models.js';
 import { createServerModel } from '../engine/server.js';
-import { searchWikipedia } from '../engine/wikipedia.js';
+import { findArticles, readArticles } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
 import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
@@ -99,7 +99,7 @@ export function App() {
       setChoice(info);
       setPicking(false);
       if (session) return session.setModel(model, info);
-      const next = new Session({ model, info, searchWikipedia, readLinkedFolder });
+      const next = new Session({ model, info, wikipedia: { find: findArticles, read: readArticles }, readLinkedFolder });
       setSession(next);
       if (import.meta.env.DEV) window.session = next;
     } catch (e) {

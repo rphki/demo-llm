@@ -44,9 +44,16 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
 test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   const article = 'Eine Büroklammer hält Papier zusammen.\n\n== Geschichte ==\nWer sie erfand, ist unklar.\n\n== Weblinks ==\nVerweise';
   await page.route('https://de.wikipedia.org/**', (route) => {
-    const found = { pageid: 7, index: 1, title: 'Büroklammer', fullurl: 'https://de.wikipedia.org/wiki/B%C3%BCroklammer' };
-    const search = new URL(route.request().url()).searchParams.get('generator');
-    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: [search ? found : { ...found, extract: article }] } } });
+    const pages = ['Heftklammer', 'Papier', 'Vaaler', 'Büroklammer'].map((title, i) => ({
+      pageid: i + 1,
+      index: i + 1,
+      title,
+      fullurl: `https://de.wikipedia.org/wiki/${title}`,
+      extract: `Anfang von ${title}.`,
+    }));
+    const params = new URL(route.request().url()).searchParams;
+    const answer = params.get('generator') ? pages : [{ extract: params.get('pageids') === '4' ? article : 'Falscher Artikel.' }];
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: answer } } });
   });
   await openChat(page);
   await page.getByRole('button', { name: 'Agentisch' }).click();
@@ -54,9 +61,11 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   await page.getByLabel('Deine Frage').fill('Wer hat die Büroklammer erfunden?');
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(page.locator('.message.assistant')).toContainText('Das Modell überlegt sich Suchwörter');
-  await expect(page.locator('.verdict')).toContainText('Das reicht für die Antwort.');
+  await expect(page.locator('.verdict')).toContainText('Wer sie erfand, ist unklar.');
   await expect(page.locator('#query')).toHaveValue('Erfinder Büroklammer');
   await expect(page.locator('.round')).toContainText('Wer sie erfand, ist unklar.');
+  await expect(page.locator('.round')).toContainText('Zur Auswahl standen 4 Artikel:');
+  await expect(page.locator('.round')).toContainText('Diesen Artikel hat die App ganz gelesen: Büroklammer');
   await expect(page.locator('.round')).not.toContainText('Verweise');
   await next(page, 'Weiter zum Kontext');
   await expect(page.locator('.block', { hasText: 'Regel: Quellen zuerst' })).toBeVisible();

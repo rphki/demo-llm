@@ -106,7 +106,7 @@ export default {
   wikipediaLevels: {
     off: ['Aus', 'Das Modell antwortet nur mit dem, was es im Training gelernt hat.'],
     simple: ['Einfach', 'Die App sucht mit den Wörtern deiner Frage.'],
-    agentic: ['Agentisch', 'Das Modell wählt die Suchwörter, prüft die Fundstellen und sucht bis zu dreimal. Das dauert länger.'],
+    agentic: ['Agentisch', 'Das Modell wählt Suchwörter und Artikel, belegt die Antwort im Text und sucht bis zu dreimal. Das dauert länger.'],
   },
   history: 'Verlauf',
   grounding: 'Grounding',
@@ -131,7 +131,8 @@ export default {
     searching: (words) => `Sucht nach: ${words}`,
     again: (words) => `Reicht noch nicht, sucht weiter: ${words}`,
     reading: (n) => `Liest ${n} Artikel …`,
-    checking: 'Das Modell prüft, ob das reicht …',
+    choosing: 'Das Modell wählt Artikel aus …',
+    checking: 'Das Modell sucht die Antwort im Text …',
   },
   preparing: 'Die App stellt den Kontext zusammen …',
   continueRight: 'Rechts geht es Schritt für Schritt weiter.',
@@ -209,14 +210,19 @@ export default {
   searchWords: 'Suchwörter',
   round: (n) => `Runde ${n}`,
   wordsBy: { app: 'aus deiner Frage', model: 'vom Modell', you: 'von dir' },
+  articlesFound: (n) => `Zur Auswahl standen ${n} Artikel:`,
+  noPicks: 'Das war keine brauchbare Auswahl, darum liest die App die ersten drei.',
   articlesRead: (n) => (n === 1 ? 'Diesen Artikel hat die App ganz gelesen:' : `Diese ${n} Artikel hat die App ganz gelesen:`),
   sectionsTaken: 'Daraus die passendsten Abschnitte:',
   nothingFound: 'Kein Treffer.',
   verdict: {
-    title: 'Das Modell entscheidet',
-    enough: 'Das reicht für die Antwort.',
-    again: (words) => `Das reicht nicht. Neue Suchwörter: ${words}`,
-    stuck: 'Das reicht nicht, aber neue Suchwörter hat es auch keine.',
+    title: 'Prüfung',
+    enough: 'Das Modell hat einen Satz abgeschrieben, der wirklich im Text steht. Damit ist die Suche fertig.',
+    refused: 'Das Modell findet die Antwort nicht im Text.',
+    invented: 'Was das Modell als Beleg nennt, steht so nicht im Text. Das zählt nicht.',
+    nothingNew: 'Diese Runde hat nichts Neues gebracht.',
+    again: (words) => `Weiter geht es mit neuen Suchwörtern: ${words}`,
+    stuck: 'Neue Suchwörter fallen dem Modell keine ein, darum endet die Suche hier.',
     last: 'Das war die letzte Runde, jetzt wird mit dem Gefundenen geantwortet.',
   },
   modelWrote: 'Das Modell schrieb:',
@@ -280,8 +286,10 @@ export default {
       ]
         .filter(Boolean)
         .join('\n'),
-    check: ({ question, tried }) =>
-      `${question}\n\nGesucht wurde: ${tried.join('; ')}\nSteht die Antwort auf die Frage in den Fundstellen? Schreibe JA, wenn sie dort steht. Schreibe sonst NEIN: und dahinter 2 bis 4 andere Suchwörter.`,
+    pick: ({ question, previous, list }) =>
+      `${list}\n\nFrage: ${question}${previous ? `\nVorige Frage: ${previous}` : ''}\nIn welchen dieser Artikel steht am ehesten die Antwort? Schreibe nur die Nummern, höchstens drei, die beste zuerst.`,
+    check: ({ question, previous }) =>
+      `${question}${previous ? `\nVorige Frage: ${previous}` : ''}\n\nWelcher Satz aus den Fundstellen beantwortet die Frage? Schreibe diesen einen Satz Wort für Wort ab. Steht die Antwort nicht in den Fundstellen, schreibe nur NEIN.`,
   },
 
   // Meldungen des Harness

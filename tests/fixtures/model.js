@@ -71,10 +71,10 @@ const ANSWERS = {
 };
 
 export const articles = () => ANSWERS[lang].articles.map((a) => ({ kind: 'hits', ...a }));
-export const testWikipedia = async (query, { onFound } = {}) => {
-  const found = ANSWERS[lang].articlePattern.test(query) ? articles() : [];
-  onFound?.(found.map(({ title, href }) => ({ title, href })));
-  return found;
+/** Wikipedia ohne Netz: zwei Artikel, sobald die Suchwörter passen. */
+export const testWikipedia = {
+  find: async (query) => (ANSWERS[lang].articlePattern.test(query) ? articles() : []),
+  read: async (found) => found,
 };
 
 /** Mit Thinking schreibt auch das Testmodell zuerst einen Denktext. */
@@ -85,8 +85,8 @@ const thoughts = {
 
 /** Bei der agentischen Suche. */
 const research = {
-  de: { words: 'Erfinder Büroklammer', check: 'JA' },
-  en: { words: 'paper clip inventor', check: 'YES' },
+  de: { words: 'Erfinder Büroklammer', pick: 'Nummer 4', check: 'Wer sie erfand, ist unklar.' },
+  en: { words: 'paper clip inventor', pick: 'Number 4', check: 'It is not clear who invented the paper clip.' },
 };
 
 function answer({ task, question, hits, history, attachment, grounding, spotlighting }) {

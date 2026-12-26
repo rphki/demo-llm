@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readDecision, readWords } from '../../src/engine/research.js';
-import { cleanArticle, searchWikipedia } from '../../src/engine/wikipedia.js';
+import { findEvidence, readPicks, readWords } from '../../src/engine/research.js';
+import { cleanArticle, findArticles, readArticles } from '../../src/engine/wikipedia.js';
 
 describe('Antworten des Modells bei der Suche', () => {
   it('nimmt nur die Suchwörter', () => {
@@ -9,11 +9,19 @@ describe('Antworten des Modells bei der Suche', () => {
     expect(readWords('a b c d e f g h i j')).toBe('a b c d e f g h');
     expect(readWords('')).toBe('');
   });
-  it('erkennt Ja und Nein', () => {
-    expect(readDecision('JA')).toEqual({ enough: true, next: '' });
-    expect(readDecision('**NEIN**: Öl Preis 2026')).toEqual({ enough: false, next: 'Öl Preis 2026' });
-    expect(readDecision('No, chancellor Germany')).toEqual({ enough: false, next: 'chancellor Germany' });
-    expect(readDecision('Norwegen')).toMatchObject({ enough: true });
+  it('liest Nummern', () => {
+    expect(readPicks('2, 5 und 2, dann 11, 1, 3', 10)).toEqual([2, 5, 1]);
+    expect(readPicks('keine', 10)).toEqual([]);
+  });
+  it('lässt nur Sätze gelten, die wirklich dastehen', () => {
+    const hits = [{ text: 'Es ist ein Amt. Amtierender Bundeskanzler ist seit dem 6. Mai 2025 Friedrich Merz. Er wohnt woanders.' }];
+    const sentence = 'Amtierender Bundeskanzler ist seit dem 6. Mai 2025 Friedrich Merz.';
+    expect(findEvidence(`„${sentence}“`, hits)).toBe(sentence);
+    expect(findEvidence(`Satz: ${sentence}\nDas passt.`, hits)).toBe(sentence);
+    expect(findEvidence(`Hier ist er. ${sentence.replace('dem 6. Mai ', '')}`, hits)).toBe('');
+    expect(findEvidence(sentence.replace('Friedrich Merz', 'Olaf Scholz'), hits)).toBe('');
+    expect(findEvidence('Friedrich Merz', hits)).toBe('');
+    expect(findEvidence('NEIN', hits)).toBe('');
   });
 });
 
@@ -41,9 +49,9 @@ describe('Wikipedia', () => {
       },
       { title: 'Gartenbau', text: filler },
     ]);
-    const onFound = vi.fn();
-    const hits = await searchWikipedia('Bundeskanzler Scholz', { onFound });
-    expect(onFound).toHaveBeenCalledWith([expect.objectContaining({ title: 'Bundeskanzler' }), expect.objectContaining({ title: 'Gartenbau' })]);
+    const found = await findArticles('Bundeskanzler Scholz', 5);
+    expect(found.map((a) => a.title)).toEqual(['Bundeskanzler', 'Gartenbau']);
+    const hits = await readArticles(found, 'Bundeskanzler Scholz');
     expect(hits.map((h) => h.title)).toEqual(['Bundeskanzler', 'Bundeskanzler']);
     const text = hits.map((h) => h.text).join('\n');
     expect(text).toContain('Friedrich Merz');
@@ -51,8 +59,8 @@ describe('Wikipedia', () => {
   });
   it('sucht ohne Treffer nach einzelnen Wörtern', async () => {
     const fetch = wikipedia([{ title: 'A', text: 'Zug' }], (q) => q.includes(' OR '));
-    expect(await searchWikipedia('Zug Mond')).toHaveLength(1);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(await findArticles('Zug Mond', 5)).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
   it('lässt den Anhang samt Unterabschnitten weg', () => {
     const text = cleanArticle('Anfang\n\n== Teil ==\nText\n=== Tiefer ===\nMehr\n\n== Literatur ==\nBuch\n=== Alt ===\nBuch 2\n\n== Ende ==\nSchluss');

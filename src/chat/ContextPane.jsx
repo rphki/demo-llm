@@ -197,17 +197,10 @@ function Search({ session, isPreview }) {
           {numbered && <h3>{t.round(i + 1)}</h3>}
           <Words id="query" query={r.query} by={t.wordsBy[r.by]} session={editing && i === rounds.length - 1 ? session : null} />
           <Asked asked={r.asked} />
-          {r.articles.length > 0 && (
-            <p>
-              {t.articlesRead(r.articles.length)}{' '}
-              {r.articles.map((a, n) => (
-                <Fragment key={a.href}>
-                  {n > 0 && ', '}
-                  <SourceLink source={a}>{a.title}</SourceLink>
-                </Fragment>
-              ))}
-            </p>
-          )}
+          {r.found.length > r.articles.length && <Articles label={t.articlesFound(r.found.length)} articles={r.found} />}
+          <Asked asked={r.picked} />
+          {r.picked && !r.picked.picks.length && <p class="muted">{t.noPicks}</p>}
+          {r.articles.length > 0 && <Articles label={t.articlesRead(r.articles.length)} articles={r.articles} />}
           {r.hits.length > 0 && <p>{t.sectionsTaken}</p>}
           <Hits hits={r.hits} />
           {!r.hits.length && (!run?.busy || i < rounds.length - 1) && <p class="muted">{t.nothingFound}</p>}
@@ -226,6 +219,18 @@ function Search({ session, isPreview }) {
     </div>
   );
 }
+
+const Articles = ({ label, articles }) => (
+  <p>
+    {label}{' '}
+    {articles.map((a, i) => (
+      <Fragment key={a.href}>
+        {i > 0 && ', '}
+        <SourceLink source={a}>{a.title}</SourceLink>
+      </Fragment>
+    ))}
+  </p>
+);
 
 /** Suchwörter, mit session änderbar. */
 const Words = ({ id, query, by, session }) =>
@@ -256,16 +261,22 @@ const Asked = ({ asked }) =>
     </div>
   ) : null;
 
-const Verdict = ({ verdict }) =>
-  verdict && (
+/** Was die Prüfung ergab: Beleg gefunden, erfundener Satz oder keine Antwort. */
+function Verdict({ verdict }) {
+  if (!verdict) return null;
+  if (verdict.last) return <p class="verdict">{t.verdict.last}</p>;
+  return (
     <div class="verdict">
       <p>
-        {!verdict.last && <strong>{t.verdict.title}: </strong>}
-        {verdict.last ? t.verdict.last : verdict.enough ? t.verdict.enough : verdict.next ? t.verdict.again(verdict.next) : t.verdict.stuck}
+        <strong>{t.verdict.title}: </strong>
+        {verdict.enough ? t.verdict.enough : !verdict.prompt ? t.verdict.nothingNew : verdict.refused ? t.verdict.refused : t.verdict.invented}
       </p>
+      {verdict.enough && <blockquote>{verdict.evidence}</blockquote>}
+      {!verdict.enough && <p>{verdict.next ? t.verdict.again(verdict.next) : t.verdict.stuck}</p>}
       <Asked asked={verdict} />
     </div>
   );
+}
 
 /** Das ganze Nachdenken der gezeigten Anfrage. */
 function Thinking({ session, isPreview }) {
