@@ -49,9 +49,16 @@ export function ChatPane({ session, onExplain }) {
           <textarea class="prompt-edit" aria-label={t.editPrompt} rows="3" maxLength={2000} disabled={locked} value={s.system} onInput={(e) => session.change({ system: e.currentTarget.value })} />
         )}
         <div class="line switches">
-          <Switch on={s.wikipedia} onChange={toggle('wikipedia')} disabled={locked}>
-            {t.wikipedia}
-          </Switch>
+          <div class="levels" role="group" aria-label={t.wikipedia}>
+            <span>{t.wikipedia}:</span>
+            <div class="segments">
+              {Object.entries(t.wikipediaLevels).map(([level, [name, title]]) => (
+                <button type="button" key={level} title={title} aria-pressed={s.wikipedia === level} disabled={locked} onClick={() => session.change({ wikipedia: level })}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
           <Switch on={s.history} onChange={toggle('history')} disabled={locked}>
             {t.history}
           </Switch>
@@ -127,8 +134,8 @@ function Messages({ session }) {
             {run.stage === 'answer' && <Markdown text={run.answer} sources={sourcesOf(run.parts)} />}
             {run.busy ? (
               <div class="meta waiting">
-                {run.stage === 'answer' ? <Sparks on cols={7} rows={3} /> : <Spinner />}
-                {run.thinkingNow ? t.thinkingNow : run.stage === 'answer' ? t.writing : run.stage === 'search' && session.hasSearch ? t.searching : t.preparing}
+                {run.stage === 'answer' || run.modelWorks ? <Sparks on cols={7} rows={3} /> : <Spinner />}
+                {run.thinkingNow ? t.thinkingNow : run.stage === 'answer' ? t.writing : run.stage === 'search' && session.hasSearch ? run.status || t.searching : t.preparing}
               </div>
             ) : (
               <div class="meta">{t.continueRight}</div>
@@ -144,7 +151,7 @@ function Question({ session }) {
   const s = session.state;
   const locked = !!s.run;
   const filePicker = useRef();
-  const answering = s.run?.stage === 'answer' && s.run.busy;
+  const stoppable = s.run?.busy && (s.run.stage === 'answer' || (s.run.stage === 'search' && s.wikipedia === 'agentic'));
 
   const attach = async (e) => {
     const [file] = e.currentTarget.files;
@@ -196,7 +203,7 @@ function Question({ session }) {
             {t.attach}
           </button>
           <span class="muted small grow">{s.attachment ? t.attachFull : t.attachOne}</span>
-          {answering ? (
+          {stoppable ? (
             <button type="button" class="button small-button" onClick={() => session.stop()}>
               {t.stop}
             </button>

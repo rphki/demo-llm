@@ -31,7 +31,7 @@ Please allow reasonable time for a fix before disclosing the issue publicly.
 Relevant are, for example:
 
 - questions, documents or files from the user's folder leaving the device, apart from the search words
-  sent to Wikipedia while that switch is on and the requests to a server the user connected,
+  sent to Wikipedia while that search is on and the requests to a server the user connected,
 - documents, folder contents, search results or model answers that run code in the page,
 - weaknesses in the build or the deployment of the web app.
 

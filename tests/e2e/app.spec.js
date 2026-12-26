@@ -24,7 +24,7 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
   await openChat(page);
   await expect(page.locator('.folder')).toContainText('Ordner hinzufügen');
   await addFolder(page, 'de');
-  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
   await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
   await page.getByLabel('Deine Frage').fill('Wo liegen unsere Büroklammern?');
   await page.getByRole('button', { name: 'Senden' }).click();
@@ -41,10 +41,35 @@ test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Anfrage 1: / })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
+  const article = 'Eine Büroklammer hält Papier zusammen.\n\n== Geschichte ==\nWer sie erfand, ist unklar.\n\n== Weblinks ==\nVerweise';
+  await page.route('https://de.wikipedia.org/**', (route) => {
+    const found = { pageid: 7, index: 1, title: 'Büroklammer', fullurl: 'https://de.wikipedia.org/wiki/B%C3%BCroklammer' };
+    const search = new URL(route.request().url()).searchParams.get('generator');
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: [search ? found : { ...found, extract: article }] } } });
+  });
+  await openChat(page);
+  await page.getByRole('button', { name: 'Agentisch' }).click();
+  await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
+  await page.getByLabel('Deine Frage').fill('Wer hat die Büroklammer erfunden?');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.locator('.message.assistant')).toContainText('Das Modell überlegt sich Suchwörter');
+  await expect(page.locator('.verdict')).toContainText('Das reicht für die Antwort.');
+  await expect(page.locator('#query')).toHaveValue('Erfinder Büroklammer');
+  await expect(page.locator('.round')).toContainText('Wer sie erfand, ist unklar.');
+  await expect(page.locator('.round')).not.toContainText('Verweise');
+  await next(page, 'Weiter zum Kontext');
+  await expect(page.locator('.block', { hasText: 'Regel: Quellen zuerst' })).toBeVisible();
+  await page.locator('.context').getByRole('button', { name: 'Suche', exact: true }).click();
+  await expect(page.locator('.round')).toContainText('Runde 1');
+  await next(page, 'An das Modell schicken');
+  await expect(page.locator('.message.assistant').last()).toContainText('nicht eindeutig geklärt');
+});
+
 test('Nur mit Quelle: der Harness antwortet selbst', async ({ page }) => {
   await openChat(page);
   await addFolder(page, 'de');
-  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
   await page.getByRole('switch', { name: 'Nur mit Quelle' }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
@@ -81,7 +106,7 @@ test('Englisch: Oberfläche und Suche', async ({ page }) => {
   await openChat(page, '/?lang=en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await addFolder(page, 'en');
-  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('button', { name: 'Off' }).click();
   await page.getByLabel('Your question').fill('Where are our paper clips?');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('.message.assistant')).toContainText('second shelf');
@@ -100,7 +125,7 @@ test('Die gewählte Sprache bleibt', async ({ page }) => {
 
 test('Über-Fenster', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Über dieses Programm' }).click();
+  await page.getByRole('button', { name: 'Über Demo LLM' }).click();
   await expect(page.getByRole('dialog')).toContainText('Raphael Kirchner');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -118,7 +143,7 @@ test('Handys und Tablets bekommen nur den Hinweis', async ({ browser }) => {
 test('Thinking: Satz im Chat, ganzer Text rechts', async ({ page }) => {
   await openChat(page);
   await page.getByRole('switch', { name: 'Thinking' }).click();
-  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(page.locator('.thinking-line')).toHaveText('Die Frage ist kurz.');
@@ -155,7 +180,7 @@ test('Modell wechseln, auch zu einem eigenen Server', async ({ page }) => {
   await dialog.getByLabel('Modell auf dem Server').selectOption('qwen3:4b');
   await dialog.getByRole('button', { name: 'Verwenden', exact: true }).click();
   await expect(page.locator('.model-button')).toContainText('qwen3:4blokaler Server');
-  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
   await page.getByLabel('Deine Frage').fill('Hallo');
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(page.locator('.message.assistant')).toContainText('Vom Server');

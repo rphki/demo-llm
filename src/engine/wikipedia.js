@@ -1,45 +1,61 @@
 import { lang } from '../i18n/index.js';
+import { bestSections } from './search.js';
 
-const MAX_EXTRACT = 700;
+const ARTICLES = 5;
+// Abschnitte am Ende eines Artikels, in denen nur Verweise stehen.
+const APPENDIX = /^(einzelnachweise|weblinks|literatur|siehe auch|anmerkungen|quellen|references|external links|further reading|see also|notes|bibliography|sources)$/i;
 
-function shorten(text) {
-  const t = text.replace(/\s+/g, ' ').trim();
-  if (t.length <= MAX_EXTRACT) return t;
-  const cut = t.slice(0, MAX_EXTRACT);
-  const end = cut.lastIndexOf('. ');
-  return end > MAX_EXTRACT / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))} …`;
-}
-
-async function request(srsearch, limit, signal) {
-  const params = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    formatversion: '2',
-    origin: '*',
-    generator: 'search',
-    gsrsearch: srsearch,
-    gsrlimit: String(limit),
-    gsrnamespace: '0',
-    prop: 'extracts|info',
-    exintro: '1',
-    explaintext: '1',
-    exlimit: 'max',
-    inprop: 'url',
-  });
-  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params}`, { signal });
+async function request(params, signal) {
+  const query = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', ...params });
+  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?${query}`, { signal });
   if (!res.ok) throw new Error(`Wikipedia answered with ${res.status}`);
   const data = await res.json();
   if (data.error) throw new Error(data.error.info);
-  return (data.query?.pages ?? [])
-    .sort((a, b) => a.index - b.index)
-    .filter((p) => p.extract?.trim())
-    .map((p) => ({ kind: 'hits', title: p.title, text: shorten(p.extract), href: p.fullurl }));
+  return data.query?.pages ?? [];
 }
 
-/** Sucht erst nach allen Wörtern zusammen, ohne Treffer dann nach irgendeinem davon. */
-export async function searchWikipedia(query, { limit = 2, signal } = {}) {
+const findArticles = async (gsrsearch, signal) =>
+  (await request({ generator: 'search', gsrsearch, gsrlimit: String(ARTICLES), gsrnamespace: '0', prop: 'info', inprop: 'url' }, signal))
+    .sort((a, b) => a.index - b.index)
+    .map((p) => ({ id: p.pageid, title: p.title, href: p.fullurl }));
+
+/** Überschriften bekommen die Form, an der search.js Texte teilt. Der Anhang fällt weg. */
+export function cleanArticle(text) {
+  let skipping = 0;
+  return text
+    .split('\n')
+    .flatMap((line) => {
+      const [, marks, title] = line.match(/^(={2,6})\s*(.+?)\s*\1$/) ?? [];
+      if (!marks) return skipping ? [] : [line.trim(), ''];
+      if (skipping && marks.length > skipping) return [];
+      skipping = APPENDIX.test(title) ? marks.length : 0;
+      return skipping ? [] : [`${'#'.repeat(marks.length)} ${title}`];
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Ganze Texte gibt Wikipedia nur einzeln heraus, darum eine Abfrage je Artikel. */
+async function readArticle({ id, title, href }, signal) {
+  const [page] = await request({ pageids: String(id), prop: 'extracts', explaintext: '1', exsectionformat: 'wiki' }, signal);
+  return { title, href, text: cleanArticle(page?.extract ?? '') };
+}
+
+/**
+ * Sucht Artikel, liest sie ganz und liefert die passendsten Abschnitte.
+ * Erst mit allen Wörtern zusammen, ohne Treffer dann mit irgendeinem davon.
+ * @param {string} query Suchwörter
+ * @param {{question?: string, onFound?: (articles: {title: string, href: string}[]) => void, signal?: AbortSignal}} options
+ */
+export async function searchWikipedia(query, { question = '', onFound, signal } = {}) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  const all = await request(words.join(' '), limit, signal);
-  return all.length || words.length < 2 ? all : request(words.join(' OR '), limit, signal);
+  let found = await findArticles(words.join(' '), signal);
+  if (!found.length && words.length > 1) found = await findArticles(words.join(' OR '), signal);
+  onFound?.(found.map(({ title, href }) => ({ title, href })));
+  const read = await Promise.allSettled(found.map((a) => readArticle(a, signal)));
+  const articles = read.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  if (found.length && !articles.length) throw read[0].reason;
+  return bestSections(articles, `${query} ${question}`);
 }

@@ -119,7 +119,7 @@ export function App() {
     <div class="app">
       <header>
         <h1>
-          <button type="button" class="brand-button" title={t.aboutApp(APP_NAME)} aria-label={t.aboutApp(APP_NAME)} onClick={() => setAbout(true)}>
+          <button type="button" class="brand-button" title={t.aboutApp(APP_NAME)} aria-label={APP_NAME} onClick={() => setAbout(true)}>
             <Logo size={46} />
             <Brand />
           </button>
@@ -153,12 +153,11 @@ export function App() {
             </Switch>
           )}
         </span>
-        <button type="button" class="button" lang={lang === 'de' ? 'en' : 'de'} onClick={toggleLang}>
-          {lang === 'de' ? 'English' : 'Deutsch'}
+        <button type="button" class="header-link" onClick={() => setAbout(true)}>
+          {t.aboutApp(APP_NAME)}
         </button>
-        <button type="button" class="button" onClick={() => setAbout(true)}>
-          <Icon d={ICONS.info} />
-          {t.about}
+        <button type="button" class="header-link language" lang={lang === 'de' ? 'en' : 'de'} aria-label={t.otherLanguage} onClick={toggleLang}>
+          {lang === 'de' ? 'EN' : 'DE'}
         </button>
       </header>
       {hood && <Hood tab={route.tab} onTab={showHood} paused={about || picking} />}

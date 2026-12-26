@@ -18,6 +18,10 @@ character it gets.
   answer. You can change the search words on the way.
 - **Looking things up (RAG).** The app searches Wikipedia and a folder on your computer. You can also
   attach one text document.
+- **Three levels of Wikipedia search.** *Off*: the model only knows what it learned in training. *Simple*: the app
+  searches with the words of your question, reads up to five articles in full and picks the best matching sections.
+  *Agentic*: the model chooses the search words, checks the results and searches up to three times. The *Search*
+  tab shows every round, including what the model received and wrote.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
   *Sources only* (grounding) prevents made-up answers, *Mark foreign text* (spotlighting) helps against
   prompt injection.
@@ -49,8 +53,8 @@ access when the browser asks. Safari blocks servers on your own computer. This a
 
 ## Privacy
 
-The model runs on your computer. Your questions stay there, unless you turn on the Wikipedia search, which
-sends the search words to Wikipedia. Files from your folder are only read locally. The model files come from
+The model runs on your computer. Your questions stay there. Only the search words go to Wikipedia, and
+you can turn that search off. Files from your folder are only read locally. The model files come from
 Hugging Face and GitHub. If you connect your own server, your questions, documents and search results go to the
 address you entered.
 
@@ -73,6 +77,8 @@ npm run build      # static site in dist/
 | `src/engine/models.js` | Models for the browser |
 | `src/engine/server.js` | Connection to your own server |
 | `src/engine/context.js` | Builds the text for the model |
+| `src/engine/wikipedia.js`, `search.js` | Finds articles and picks the best sections |
+| `src/engine/research.js` | Questions to the model during the agentic search |
 | `src/chat/session.js` | The harness: search, context, model |
 | `src/hood/flows.js` | Steps of the animations |
 | `src/i18n/` | All texts in German and English |
@@ -104,4 +110,4 @@ Demo LLM is made by Raphael Kirchner.
 - **Icon and photo:** all rights reserved. Forks must replace them.
 
 [NOTICE](NOTICE) lists which files belong to what. The licenses of the libraries in the app are listed under
-*About this app → open source software*.
+*About Demo LLM → open source software*.

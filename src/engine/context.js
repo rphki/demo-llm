@@ -31,7 +31,9 @@ export function buildContext({
   question = '',
   grounding = false,
   spotlighting = false,
+  today = '',
   thinking = false,
+  task = '',
   model = DEFAULT_MODEL,
 }) {
   const format = FORMATS[model.format];
@@ -53,7 +55,12 @@ export function buildContext({
   const foreign = (text) => (spotlighting ? mark(text) : text);
 
   const hasSource = hits.length > 0 || !!attachment;
-  const rules = hasSource ? [grounding && t.rules.grounding, spotlighting && t.rules.spotlighting].filter(Boolean) : [];
+  const rules = [
+    today && [t.rules.today[0], t.rules.today[1](today)],
+    hasSource && today && !task && t.rules.sources,
+    hasSource && grounding && t.rules.grounding,
+    hasSource && spotlighting && t.rules.spotlighting,
+  ].filter(Boolean);
   const systemParts = [
     ...(system.trim() ? [{ kind: 'sys', title: t.kinds.sys, text: system }] : []),
     ...rules.map(([title, text]) => ({ kind: 'guard', title, text, isNew: true })),

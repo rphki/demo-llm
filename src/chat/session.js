@@ -1,12 +1,15 @@
 // Der Harness: nimmt die Frage, sucht, baut den Kontext, fragt das Modell. Ohne Oberfläche, damit er sich testen lässt.
-import { CONTEXT_SIZE, MAX_ANSWER, MAX_THINKING_ANSWER, SAMPLING, THINKING_SAMPLING } from '../config.js';
+import { CONTEXT_SIZE, MAX_ANSWER, MAX_THINKING_ANSWER, SAMPLING, SEARCH_ROUNDS, THINKING_SAMPLING } from '../config.js';
 import { buildContext, estimateTokens, fitContext, sourcesOf, toMessages, toPrompt } from '../engine/context.js';
 import { DEFAULT_MODEL } from '../engine/models.js';
+import { askForWords, askIfEnough } from '../engine/research.js';
 import { serverRequest } from '../engine/server.js';
 import { splitThinking } from '../engine/thinking.js';
 import { queryFor, searchFiles } from '../engine/search.js';
 import { num, setLang, t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
+
+const MAX_WIKIPEDIA_HITS = 4;
 
 const maxAnswer = (thinking) => (thinking ? MAX_THINKING_ANSWER : MAX_ANSWER);
 
@@ -23,7 +26,8 @@ export class Session {
       promptId: first.id,
       system: first.text,
       editing: false,
-      wikipedia: true,
+      // 'off', 'simple' oder 'agentic'
+      wikipedia: 'simple',
       history: true,
       grounding: false,
       spotlighting: false,
@@ -71,7 +75,7 @@ export class Session {
 
   get hasSearch() {
     const s = this.state;
-    return s.wikipedia || (s.searchFolder && !!s.folder);
+    return s.wikipedia !== 'off' || (s.searchFolder && !!s.folder);
   }
 
   /** Zutaten für den Kontext aus den aktuellen Einstellungen. */
@@ -86,6 +90,7 @@ export class Session {
       grounding: s.grounding,
       spotlighting: s.spotlighting,
       thinking: s.thinking && s.info.thinks,
+      today: s.wikipedia === 'off' ? '' : new Intl.DateTimeFormat(t.locale, { dateStyle: 'long' }).format(new Date()),
       model: s.info,
     };
   }
@@ -127,6 +132,7 @@ export class Session {
 
   reset() {
     if (this.state.run?.stage === 'answer') this.model.stop();
+    this.stopAsking();
     this.turn = null;
     this.set({ run: null });
     this.change({ messages: [], records: [], draft: '' });
@@ -148,12 +154,29 @@ export class Session {
     this.set({
       draft: '',
       viewing: null,
-      tab: 'context',
+      tab: this.hasSearch ? 'search' : 'context',
       error: '',
       messages: [...before, { role: 'user', text: question }],
-      run: { stage: 'search', step: s.step, question, query, before, base, hits: [], busy: true, parts: null, answer: '', thinking: '' },
+      run: {
+        stage: 'search',
+        step: s.step,
+        question,
+        previous,
+        query,
+        docsQuery: '',
+        rounds: [],
+        docs: [],
+        hits: [],
+        status: '',
+        before,
+        base,
+        busy: true,
+        parts: null,
+        answer: '',
+        thinking: '',
+      },
     });
-    if (this.hasSearch) await this.search(query, turn);
+    if (this.hasSearch) await this.search(turn);
     if (this.turn !== turn) return;
     if (!s.step || !this.hasSearch) await this.toContext(turn);
   }
@@ -162,19 +185,166 @@ export class Session {
     this.set({ run: { ...this.state.run, ...patch } });
   }
 
-  async search(query, turn = this.turn) {
+  // Die Suche. In Wikipedia läuft sie in Runden: einfach genau eine, agentisch bis zu drei.
+  // Der Ordner wird immer einfach durchsucht.
+
+  /** Sucht von vorn. Agentisch formuliert zuerst das Modell die Suchwörter. */
+  async search(turn = this.turn) {
+    const live = this.newSearch(turn);
+    const { query } = this.state.run;
+    const docs = this.searchDocs(query, live);
+    if (this.state.wikipedia === 'simple') await this.searchRound({ query, by: 'app' }, live);
+    if (this.state.wikipedia === 'agentic') {
+      const first = await this.chooseWords(live);
+      if (live()) await this.searchRound(first, live);
+      if (!this.state.run?.step) while (live() && this.nextWords) await this.searchRound({ query: this.nextWords, by: 'model' }, live);
+    }
+    await docs;
+    if (live()) this.patchRun({ busy: false, status: '' });
+  }
+
+  /** Wird die Suche durch eine neue abgelöst oder verworfen, liefert die alte nichts mehr ab. */
+  newSearch(turn = this.turn) {
+    const id = (this.searchId = {});
+    this.stopAsking();
+    return () => this.turn === turn && this.searchId === id && this.state.run?.stage === 'search';
+  }
+
+  /** Suchwörter für eine weitere Runde, sofern das Modell eine will und noch eine frei ist. */
+  get nextWords() {
+    const rounds = this.state.run?.rounds ?? [];
+    return rounds.length < SEARCH_ROUNDS ? (rounds.at(-1)?.verdict?.next ?? '') : '';
+  }
+
+  /** Ändert die laufende Runde und trägt die Fundstellen aller Runden zusammen, die neuesten zuerst. */
+  patchRound(patch) {
+    const { run } = this.state;
+    const rounds = [...run.rounds.slice(0, -1), { ...run.rounds.at(-1), ...patch }];
+    this.patchRun({ rounds, ...this.collect(rounds, run.docs) });
+  }
+
+  collect(rounds, docs) {
+    const found = rounds.toReversed().flatMap((r) => r.hits);
+    const wiki = found.filter((h, i) => found.findIndex((o) => o.text === h.text) === i).slice(0, MAX_WIKIPEDIA_HITS);
+    return { docs, hits: [...wiki, ...docs] };
+  }
+
+  async searchDocs(query, live) {
     const s = this.state;
-    const searchId = (this.searchId = {});
-    this.patchRun({ query, busy: true });
-    const problems = [];
-    const guarded = (promise, message) => promise.catch(() => (problems.push(message), []));
-    const [wiki, docs] = await Promise.all([
-      s.wikipedia ? guarded(this.searchWikipedia(query), t.wikipediaDown) : [],
-      s.folder && s.searchFolder ? guarded(this.searchFolder(query), t.folderDown) : [],
+    if (!s.folder || !s.searchFolder) return;
+    let docs = [];
+    try {
+      docs = await this.searchFolder(query);
+    } catch {
+      if (live()) this.addProblem(t.folderDown);
+    }
+    if (live()) this.patchRun({ docsQuery: query, ...this.collect(this.state.run.rounds, docs) });
+  }
+
+  addProblem(text) {
+    this.set({ error: [this.state.error, text].filter(Boolean).join(' ') });
+  }
+
+  /** Eine Frage an das Modell während der Suche. Es rechnet immer nur an einer. */
+  async ask(task, input, live) {
+    await this.asking;
+    if (!live()) return null;
+    const { run, info, spotlighting } = this.state;
+    const tried = run.rounds.map((r) => r.query);
+    this.patchRun({ modelWorks: true });
+    this.asking = task(this.model, info, { question: run.question, today: run.base.today, spotlighting, tried, ...input }).catch(() => null);
+    const asked = await this.asking;
+    this.asking = null;
+    if (!live()) return null;
+    this.patchRun({ modelWorks: false });
+    return asked;
+  }
+
+  stopAsking() {
+    if (this.asking) this.model.stop();
+  }
+
+  /** Fällt dem Modell nichts ein, sucht die App mit den Wörtern der Frage. */
+  async chooseWords(live) {
+    this.patchRun({ status: t.searchStatus.words });
+    const { query, previous } = this.state.run;
+    const asked = await this.ask(askForWords, { previous }, live);
+    return asked?.words ? { query: asked.words, by: 'model', asked } : { query, by: 'app', asked };
+  }
+
+  async searchRound({ query, by, asked = null }, live) {
+    const { run, wikipedia } = this.state;
+    const status = run.rounds.length ? t.searchStatus.again : t.searchStatus.searching;
+    this.patchRun({ status: query && status(query), rounds: [...run.rounds, { query, by, asked, articles: [], hits: [], verdict: null }] });
+    let hits;
+    try {
+      hits = await this.searchWikipedia(query, {
+        question: run.question,
+        onFound: (articles) => {
+          if (!live()) return;
+          this.patchRound({ articles });
+          if (articles.length) this.patchRun({ status: t.searchStatus.reading(articles.length) });
+        },
+      });
+    } catch {
+      if (live()) this.addProblem(t.wikipediaDown);
+      return;
+    }
+    if (!live()) return;
+    this.patchRound({ hits });
+    if (wikipedia === 'agentic') await this.judge(live);
+  }
+
+  /** Reichen die Fundstellen? In der letzten Runde fragt niemand mehr, denn weitergesucht wird dann ohnehin nicht. */
+  async judge(live) {
+    const { run } = this.state;
+    if (run.rounds.length === SEARCH_ROUNDS) return this.patchRound({ verdict: { last: true } });
+    const hits = run.hits.filter((h) => h.kind === 'hits');
+    let verdict;
+    if (hits.length) {
+      this.patchRun({ status: t.searchStatus.checking });
+      verdict = await this.ask(askIfEnough, { hits }, live);
+      if (!live()) return;
+      if (!verdict || verdict.enough) return this.patchRound({ verdict });
+    }
+    const tried = run.rounds.map((r) => r.query.toLowerCase());
+    const isNew = (words) => !!words && !tried.includes(words.toLowerCase());
+    if (!isNew(verdict?.next)) {
+      this.patchRun({ status: t.searchStatus.words });
+      const asked = await this.ask(askForWords, { previous: run.previous }, live);
+      if (!live()) return;
+      verdict = {
+        prompt: asked?.prompt,
+        text: asked?.text,
+        enough: false,
+        ...(verdict && { prompt: verdict.prompt, text: verdict.text }),
+        next: isNew(asked?.words) ? asked.words : '',
+      };
+    }
+    this.patchRound({ verdict });
+  }
+
+  /** Im Schrittmodus: eine weitere Runde mit den Wörtern des Modells. */
+  async searchMore() {
+    const live = this.newSearch();
+    const query = this.nextWords;
+    this.patchRun({ busy: true });
+    await this.searchRound({ query, by: 'model' }, live);
+    if (live()) this.patchRun({ busy: false, status: '' });
+  }
+
+  /** Wiederholt die letzte Runde mit geänderten Suchwörtern. */
+  async retry(query) {
+    const live = this.newSearch();
+    const { run, wikipedia } = this.state;
+    this.set({ error: '' });
+    this.patchRun({ busy: true, modelWorks: false, rounds: run.rounds.slice(0, -1) });
+    await Promise.all([
+      wikipedia !== 'off' && this.searchRound({ query, by: 'you' }, live),
+      // Agentisch bleiben die Wörter für den Ordner, wie sie waren.
+      wikipedia !== 'agentic' && this.searchDocs(query, live),
     ]);
-    if (this.turn !== turn || this.searchId !== searchId || this.state.run?.stage !== 'search') return;
-    this.set({ error: problems.join(' ') });
-    this.patchRun({ hits: [...wiki, ...docs], busy: false });
+    if (live()) this.patchRun({ busy: false, status: '' });
   }
 
   async searchFolder(query) {
@@ -187,9 +357,15 @@ export class Session {
   }
 
   typeQuery(query) {
-    this.patchRun({ query, busy: true });
+    const { wikipedia } = this.state;
+    this.newSearch();
+    if (wikipedia === 'off') this.patchRun({ busy: true, docsQuery: query });
+    else {
+      this.patchRun({ busy: true });
+      this.patchRound({ query, by: 'you', asked: null });
+    }
     clearTimeout(this.queryTimer);
-    this.queryTimer = setTimeout(() => this.state.run?.stage === 'search' && this.search(query), 350);
+    this.queryTimer = setTimeout(() => this.state.run?.stage === 'search' && this.retry(query), wikipedia === 'agentic' ? 900 : 350);
   }
 
   /** Grounding: Ohne jede Quelle antwortet der Harness selbst und fragt das Modell nicht. */
@@ -208,6 +384,7 @@ export class Session {
       ]);
       return;
     }
+    this.set({ tab: 'context' });
     this.patchRun({ stage: 'context', busy: true });
     let prepared;
     try {
@@ -264,7 +441,10 @@ export class Session {
       meta: t.tokenMeta(num(tokensIn), num(tokensOut)) + cut,
     };
     const messages = [...run.before, { role: 'user', text: run.question }, answer];
-    const records = [...this.state.records, { parts: run.parts, request: run.request, dropped: run.dropped, thinking, thinkingTokens }];
+    const records = [
+      ...this.state.records,
+      { parts: run.parts, request: run.request, dropped: run.dropped, rounds: run.rounds, docs: run.docs, docsQuery: run.docsQuery, thinking, thinkingTokens },
+    ];
     if (run.step) {
       this.set({ messages, records });
       this.patchRun({
@@ -285,7 +465,8 @@ export class Session {
   next() {
     const { run } = this.state;
     if (!run || run.busy) return;
-    if (run.stage === 'search') this.toContext();
+    if (run.stage === 'search' && this.nextWords) this.searchMore();
+    else if (run.stage === 'search') this.toContext();
     else if (run.stage === 'context') this.toAnswer();
     else {
       this.set({ run: null, viewing: this.state.records.length - 1 });
@@ -293,8 +474,12 @@ export class Session {
     }
   }
 
+  /** Während der Suche bricht das die ganze Anfrage ab, die Frage steht dann wieder im Eingabefeld. */
   stop() {
-    this.model.stop();
+    if (this.state.run?.stage !== 'search') return this.model.stop();
+    this.turn = null;
+    this.stopAsking();
+    this.fail(new Error(''));
   }
 
   finish(added) {

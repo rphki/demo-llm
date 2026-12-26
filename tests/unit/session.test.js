@@ -54,8 +54,8 @@ describe('Session', () => {
     prepare(session, EXAMPLES[2]);
     session.change({ step: true });
     await session.send();
-    expect(session.state.run).toMatchObject({ stage: 'search', busy: false, query: 'Büroklammern' });
-    await session.search('Papier');
+    expect(session.state.run).toMatchObject({ stage: 'search', busy: false, docsQuery: 'Büroklammern' });
+    await session.retry('Papier');
     expect(session.state.run.hits[0].text).toContain('Druckerpapier');
     session.next();
     await vi.waitFor(() => expect(session.state.run).toMatchObject({ stage: 'context', busy: false }));
@@ -118,6 +118,83 @@ describe('Session', () => {
     expect(request.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(session.state.records[1].request).toBe(request);
     expect(session.state.records[1].thinking).toBe('');
+  });
+  describe('agentische Suche', () => {
+    const article = (n) => ({ kind: 'hits', title: `Artikel ${n}`, href: `https://x/${n}`, text: `Text ${n}` });
+    /** Das Modell sagt der Reihe nach diese Zeilen, danach antwortet es normal. */
+    const agent = (lines, searchWikipedia = vi.fn(async (query) => (query === 'nichts' ? [] : [article(query)]))) => {
+      const all = start({ searchWikipedia });
+      lines.forEach((text) => all.model.generate.mockResolvedValueOnce({ text }));
+      return { ...all, searchWikipedia, queries: () => searchWikipedia.mock.calls.map(([q]) => q) };
+    };
+    const agentic = { wikipedia: 'agentic' };
+
+    it('hört auf, sobald dem Modell die Fundstellen reichen', async () => {
+      const { session, model, ask, queries } = agent(['Suchwörter: Kanzler 2026', 'JA']);
+      await ask(EXAMPLES[0], agentic);
+      expect(queries()).toEqual(['Kanzler 2026']);
+      expect(session.state.records[0].rounds).toMatchObject([{ by: 'model', verdict: { enough: true } }]);
+      const [first, second] = model.generate.mock.calls.map(([c]) => c.prompt);
+      expect(first).toContain(EXAMPLES[0].q);
+      expect(first).toContain(String(new Date().getFullYear()));
+      expect(second).toContain('Text Kanzler 2026');
+    });
+    it('sucht mit neuen Wörtern weiter, höchstens dreimal, Neues zuerst', async () => {
+      const { session, model, ask, queries } = agent(['eins', 'NEIN: zwei', 'Nein, drei']);
+      await ask(EXAMPLES[0], agentic);
+      expect(queries()).toEqual(['eins', 'zwei', 'drei']);
+      expect(model.generate).toHaveBeenCalledTimes(4);
+      const { rounds, parts } = session.state.records[0];
+      expect(rounds[2].verdict).toEqual({ last: true });
+      expect(parts.filter((p) => p.kind === 'hits').map((p) => p.name)).toEqual(['Artikel drei', 'Artikel zwei', 'Artikel eins']);
+    });
+    it('fragt ohne Treffer gleich nach anderen Wörtern und hört bei Wiederholungen auf', async () => {
+      const { session, ask, queries } = agent(['nichts', 'zwei', 'NEIN: zwei', 'nichts']);
+      await ask(EXAMPLES[0], agentic);
+      expect(queries()).toEqual(['nichts', 'zwei']);
+      expect(session.state.records[0].rounds[1].verdict).toMatchObject({ enough: false, next: '' });
+    });
+    it('sucht mit den Wörtern der Frage, wenn dem Modell nichts einfällt', async () => {
+      const { ask, queries } = agent(['', 'JA']);
+      await ask(EXAMPLES[0], agentic);
+      expect(queries()).toEqual(['Büroklammer erfunden']);
+    });
+    it('hält im Schrittmodus nach jeder Runde und prüft geänderte Wörter neu', async () => {
+      const { session, queries } = agent(['eins', 'NEIN: zwei', 'NEIN: vier', 'JA']);
+      prepare(session, EXAMPLES[0]);
+      session.change({ ...agentic, step: true });
+      await session.send();
+      expect(session.nextWords).toBe('zwei');
+      await session.retry('drei');
+      expect(session.state.run.rounds).toMatchObject([{ query: 'drei', by: 'you' }]);
+      session.next();
+      await vi.waitFor(() => expect(session.state.run.rounds[1]?.verdict).toBeTruthy());
+      expect(queries()).toEqual(['eins', 'drei', 'vier']);
+      await vi.waitFor(() => expect(session.state.run.busy).toBe(false));
+      session.next();
+      await vi.waitFor(() => expect(session.state.run.stage).toBe('context'));
+    });
+    it('lässt sich mitten in der Suche anhalten', async () => {
+      const { session, model } = start();
+      let end;
+      model.generate.mockReturnValueOnce(new Promise((resolve) => (end = resolve)));
+      vi.spyOn(model, 'stop').mockImplementation(() => end({ text: 'Büro' }));
+      prepare(session, EXAMPLES[0]);
+      session.change(agentic);
+      const sending = session.send();
+      await vi.waitFor(() => expect(end).toBeDefined());
+      session.stop();
+      await sending;
+      expect(model.stop).toHaveBeenCalled();
+      expect(session.state).toMatchObject({ run: null, messages: [], draft: EXAMPLES[0].q, error: '' });
+    });
+  });
+  it('nennt das Datum und den Vorrang der Quellen nur mit Wikipedia', async () => {
+    const { session, ask } = start();
+    await ask(EXAMPLES[0]);
+    await ask(EXAMPLES[2]);
+    const rules = session.state.records.map((r) => r.parts.filter((p) => p.kind === 'guard').map((p) => p.title));
+    expect(rules).toEqual([[t.rules.today[0], t.rules.sources[0]], []]);
   });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();

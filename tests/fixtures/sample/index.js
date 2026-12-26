@@ -13,12 +13,12 @@ import vacation from './en/vacation.md?raw';
 
 // Jede Frage stellt die Schalter so, dass sie etwas zeigt.
 const EXAMPLES = [
-  { id: 'inventor', set: { wikipedia: true, searchFolder: false } },
+  { id: 'inventor', set: { wikipedia: 'simple', searchFolder: false } },
   { id: 'when', set: {} },
-  { id: 'where', set: { wikipedia: false, searchFolder: true } },
-  { id: 'outing', set: { wikipedia: false, searchFolder: true } },
-  { id: 'hotel', set: { wikipedia: false, searchFolder: true } },
-  { id: 'minutes', set: { wikipedia: false, searchFolder: false }, attach: true },
+  { id: 'where', set: { wikipedia: 'off', searchFolder: true } },
+  { id: 'outing', set: { wikipedia: 'off', searchFolder: true } },
+  { id: 'hotel', set: { wikipedia: 'off', searchFolder: true } },
+  { id: 'minutes', set: { wikipedia: 'off', searchFolder: false }, attach: true },
 ];
 const examples = (questions) => EXAMPLES.map((e) => ({ ...e, q: questions[e.id] }));
 const folder = (name, files) => ({ name, files: Object.entries(files).map(([file, text]) => ({ name: file, text })) });

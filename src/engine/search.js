@@ -90,22 +90,48 @@ function hardSplit(text) {
   return pieces;
 }
 
+/** Sortiert Abschnitte nach den Suchwörtern. Ein bonus hebt einen Abschnitt, in dem mindestens ein Wort vorkommt. */
+function rank(chunks, query) {
+  const terms = [...new Set(keywords(query).map(stem))];
+  const found = terms.map((t) => chunks.map((c) => [...c.words].some((w) => matches(t, w))));
+  // Seltene Wörter zählen mehr als Wörter, die überall vorkommen.
+  const weight = found.map((f) => Math.log(1 + chunks.length / (1 + f.filter(Boolean).length)));
+  const all = weight.reduce((a, b) => a + b, 0);
+  const scored = chunks.map((c, i) => ({ c, score: terms.reduce((s, _, t) => s + (found[t][i] ? weight[t] : 0), 0) })).filter((x) => x.score > 0);
+  const best = Math.max(...scored.map((x) => x.score));
+  const place = ({ c, score }) => score + all * (c.bonus ?? 0);
+  return scored
+    .filter((x) => place(x) >= best / 2)
+    .sort((a, b) => place(b) - place(a))
+    .map((x) => x.c);
+}
+
+const wordsOf = (text) => new Set(splitWords(text).map(stem));
+
 /**
  * Durchsucht Dateien und liefert die besten Abschnitte, je mit dem ganzen Text der Datei zum Nachlesen.
  * @param {{name: string, text: string}[]} files
  */
 export function searchFiles(files, query, limit = 3) {
-  const terms = [...new Set(keywords(query).map(stem))];
-  if (!terms.length) return [];
-  const chunks = files.flatMap((f) => chunk(f.text).map((text) => ({ title: f.name, document: f.text, text, words: new Set(splitWords(text).map(stem)) })));
-  const found = terms.map((t) => chunks.map((c) => [...c.words].some((w) => matches(t, w))));
-  // Seltene Wörter zählen mehr als Wörter, die überall vorkommen.
-  const weight = found.map((f) => Math.log(1 + chunks.length / (1 + f.filter(Boolean).length)));
-  const scored = chunks.map((c, i) => ({ c, score: terms.reduce((s, _, t) => s + (found[t][i] ? weight[t] : 0), 0) })).filter((x) => x.score > 0);
-  scored.sort((a, b) => b.score - a.score);
-  const best = scored[0]?.score ?? 0;
-  return scored
-    .filter((x) => x.score >= best / 2)
+  const chunks = files.flatMap((f) => chunk(f.text).map((text) => ({ title: f.name, document: f.text, text, words: wordsOf(text) })));
+  return rank(chunks, query)
     .slice(0, limit)
-    .map(({ c }) => ({ kind: 'docs', title: c.title, text: c.text, document: c.document }));
+    .map((c) => ({ kind: 'docs', title: c.title, text: c.text, document: c.document }));
+}
+
+/**
+ * Nimmt aus ganzen Artikeln die passendsten Abschnitte, höchstens zwei je Artikel.
+ * Einleitungen zählen mehr, am meisten die des ersten Artikels. Dort steht meist das Wichtigste.
+ * @param {{title: string, href: string, text: string}[]} articles beste zuerst
+ */
+export function bestSections(articles, query, limit = 4) {
+  const chunks = articles.flatMap((a, nr) => chunk(a.text).map((text, i) => ({ ...a, text, words: wordsOf(`${a.title} ${text}`), bonus: i ? 0 : 0.5 / (nr + 1) })));
+  const taken = new Map();
+  return rank(chunks, query)
+    .filter(({ title }) => {
+      taken.set(title, (taken.get(title) ?? 0) + 1);
+      return taken.get(title) <= 2;
+    })
+    .slice(0, limit)
+    .map(({ title, href, text }) => ({ kind: 'hits', title, href, text }));
 }

@@ -71,7 +71,11 @@ const ANSWERS = {
 };
 
 export const articles = () => ANSWERS[lang].articles.map((a) => ({ kind: 'hits', ...a }));
-export const testWikipedia = async (query) => (ANSWERS[lang].articlePattern.test(query) ? articles() : []);
+export const testWikipedia = async (query, { onFound } = {}) => {
+  const found = ANSWERS[lang].articlePattern.test(query) ? articles() : [];
+  onFound?.(found.map(({ title, href }) => ({ title, href })));
+  return found;
+};
 
 /** Mit Thinking schreibt auch das Testmodell zuerst einen Denktext. */
 const thoughts = {
@@ -79,7 +83,14 @@ const thoughts = {
   en: 'The question is short. I look at the sources. The answer is in there.',
 };
 
-function answer({ question, hits, history, attachment, grounding, spotlighting }) {
+/** Bei der agentischen Suche. */
+const research = {
+  de: { words: 'Erfinder Büroklammer', check: 'JA' },
+  en: { words: 'paper clip inventor', check: 'YES' },
+};
+
+function answer({ task, question, hits, history, attachment, grounding, spotlighting }) {
+  if (task) return research[lang][task];
   const demo = ANSWERS[lang];
   const idOf = (q) => samples().examples.find((e) => e.q === q)?.id;
   const id = idOf(question);

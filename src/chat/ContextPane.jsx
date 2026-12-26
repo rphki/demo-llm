@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { CONTEXT_SIZE } from '../config.js';
 import { num, t } from '../i18n/index.js';
 import { SourceLink } from '../ui/SourceLink.jsx';
@@ -14,14 +15,14 @@ export function ContextPane({ session, onExplain }) {
   const s = session.state;
   const { run } = s;
   // Die Suche gehört zum Kontext.
-  const active = run && (run.stage !== 'answer' ? 'context' : run.done ? 'answer' : 'model');
+  const active = run && (run.stage !== 'answer' ? (run.modelWorks ? 'model' : 'context') : run.done ? 'answer' : 'model');
   const isPreview = !run && s.viewing === null;
   const current = run?.parts ? run : run ? null : s.viewing !== null ? s.records[s.viewing] : s.preview;
   const parts = current?.parts ?? s.preview.parts;
   const number = run ? s.records.length + (run.done ? 0 : 1) : s.viewing + 1;
   const hasSearch = session.hasSearch;
   const willSearch = isPreview && hasSearch;
-  const sources = [s.wikipedia && t.sourceNames.wikipedia, s.searchFolder && s.folder && t.sourceNames.folder].filter(Boolean).join(t.sourceNames.and);
+  const sources = [s.wikipedia !== 'off' && t.sourceNames.wikipedia, s.searchFolder && s.folder && t.sourceNames.folder].filter(Boolean).join(t.sourceNames.and);
 
   return (
     <section class="pane context" aria-label={t.context}>
@@ -126,11 +127,11 @@ function StepBar({ session }) {
   const { run, history } = session.state;
   if (!run.step) return null;
   const text = {
-    search: t.stepSearch,
+    search: run.busy ? t.stepSearching : t.stepSearch,
     context: t.stepContext,
     answer: run.done ? (history ? t.stepDoneHistory : t.stepDoneForgets) : run.thinkingNow ? t.stepThinking : t.stepWriting,
   }[run.stage];
-  const label = { search: session.withoutSource && !run.busy ? t.abortHere : t.toContext, context: t.toModel, answer: t.done }[run.stage];
+  const label = { search: session.nextWords ? t.searchAgain : session.withoutSource && !run.busy ? t.abortHere : t.toContext, context: t.toModel, answer: t.done }[run.stage];
   return (
     <div class="step-bar">
       <p>{text}</p>
@@ -162,6 +163,7 @@ function Tabs({ session, first }) {
     <div role="group" aria-label={t.display} class="segments">
       {[
         ['context', first],
+        ['search', t.search],
         ['thinking', t.thinking],
       ].map(([id, name]) => (
         <button type="button" key={id} aria-pressed={tab === id} onClick={() => session.set({ tab: id })}>
@@ -171,6 +173,99 @@ function Tabs({ session, first }) {
     </div>
   );
 }
+
+/** Jede Runde der Suche: Suchwörter, gelesene Artikel, Abschnitte und die Entscheidung des Modells. */
+function Search({ session, isPreview }) {
+  const { run, records, viewing, wikipedia } = session.state;
+  const shown = run ?? (isPreview ? null : records[viewing]);
+  const { rounds = [], docs = [], docsQuery = '' } = shown ?? {};
+  const editing = !!run?.step && run.stage === 'search';
+  if (!rounds.length && !docsQuery && !run?.status) {
+    const searched = isPreview || (run && run.stage === 'search');
+    return (
+      <div class="details">
+        <p class="muted">{searched ? (session.hasSearch ? t.searchSoon : t.searchOff) : t.searchWasOff}</p>
+      </div>
+    );
+  }
+  const numbered = rounds.length > 1 || rounds.some((r) => r.asked || r.verdict);
+  return (
+    <div class="details" tabIndex={0} role="region" aria-label={t.search}>
+      {!!run?.status && <p class="muted">{run.status}</p>}
+      {rounds.map((r, i) => (
+        <section class="round" key={i}>
+          {numbered && <h3>{t.round(i + 1)}</h3>}
+          <Words id="query" query={r.query} by={t.wordsBy[r.by]} session={editing && i === rounds.length - 1 ? session : null} />
+          <Asked asked={r.asked} />
+          {r.articles.length > 0 && (
+            <p>
+              {t.articlesRead(r.articles.length)}{' '}
+              {r.articles.map((a, n) => (
+                <Fragment key={a.href}>
+                  {n > 0 && ', '}
+                  <SourceLink source={a}>{a.title}</SourceLink>
+                </Fragment>
+              ))}
+            </p>
+          )}
+          {r.hits.length > 0 && <p>{t.sectionsTaken}</p>}
+          <Hits hits={r.hits} />
+          {!r.hits.length && (!run?.busy || i < rounds.length - 1) && <p class="muted">{t.nothingFound}</p>}
+          <Verdict verdict={r.verdict} />
+        </section>
+      ))}
+      {docsQuery && (
+        <section class="round">
+          <h3>{t.kinds.docs}</h3>
+          <Words id="docs-query" query={docsQuery} by={t.wordsBy.app} session={editing && wikipedia === 'off' ? session : null} />
+          <Hits hits={docs} />
+          {!docs.length && !run?.busy && <p class="muted">{t.nothingFound}</p>}
+        </section>
+      )}
+      {editing && !run.busy && <p class="muted">{hitInfo(session)}</p>}
+    </div>
+  );
+}
+
+/** Suchwörter, mit session änderbar. */
+const Words = ({ id, query, by, session }) =>
+  session ? (
+    <>
+      <label for={id}>{t.searchWords}</label>
+      <input id={id} value={query} onInput={(e) => session.typeQuery(e.currentTarget.value)} />
+    </>
+  ) : (
+    <p>
+      {t.searchWords}: <strong>{query || '–'}</strong> <span class="muted">({by})</span>
+    </p>
+  );
+
+const Hits = ({ hits }) => hits.map((h) => <Block key={h.title + h.text} {...h} title={h.title} />);
+
+/** Was das Modell während der Suche bekam und schrieb, Zeichen für Zeichen. */
+const Asked = ({ asked }) =>
+  asked?.prompt ? (
+    <div class="asked">
+      <p class="muted">
+        {t.modelWrote} {asked.text || t.emptyAnswer}
+      </p>
+      <details>
+        <summary>{t.modelGot}</summary>
+        <pre>{asked.prompt}</pre>
+      </details>
+    </div>
+  ) : null;
+
+const Verdict = ({ verdict }) =>
+  verdict && (
+    <div class="verdict">
+      <p>
+        {!verdict.last && <strong>{t.verdict.title}: </strong>}
+        {verdict.last ? t.verdict.last : verdict.enough ? t.verdict.enough : verdict.next ? t.verdict.again(verdict.next) : t.verdict.stuck}
+      </p>
+      <Asked asked={verdict} />
+    </div>
+  );
 
 /** Das ganze Nachdenken der gezeigten Anfrage. */
 function Thinking({ session, isPreview }) {
@@ -201,16 +296,14 @@ function Details({ session, current, parts, isPreview }) {
   const s = session.state;
   const { run } = s;
 
-  if (run?.step && run.stage === 'search') {
+  if (s.tab === 'search') {
     return (
-      <div class="details">
-        <label for="query">{t.searchWords}</label>
-        <input id="query" value={run.query} onInput={(e) => session.typeQuery(e.currentTarget.value)} />
-        <p class="muted">{hitInfo(session)}</p>
-        {run.hits.map((h) => (
-          <Block key={h.title + h.text} {...h} title={`${t.kinds[h.kind]}: ${h.title}`} />
-        ))}
-      </div>
+      <>
+        <div class="line between details-head">
+          <Tabs session={session} first={run?.step && run.stage === 'answer' ? t.strip.answer : t.context} />
+        </div>
+        <Search session={session} isPreview={isPreview} />
+      </>
     );
   }
   if (s.tab === 'thinking') {
@@ -274,7 +367,6 @@ function Details({ session, current, parts, isPreview }) {
 
 function hitInfo(session) {
   const { run } = session.state;
-  if (run.busy) return t.searching;
   if (run.hits.length) return t.hits(run.hits.length);
   return session.withoutSource ? t.noHitsStop : t.noHits;
 }
