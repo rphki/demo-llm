@@ -154,7 +154,7 @@ test('Modell wechseln, auch zu einem eigenen Server', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Modelle abrufen' }).click();
   await dialog.getByLabel('Modell auf dem Server').selectOption('qwen3:4b');
   await dialog.getByRole('button', { name: 'Verwenden', exact: true }).click();
-  await expect(page.locator('.model-button')).toContainText('qwen3:4bläuft auf deinem Server');
+  await expect(page.locator('.model-button')).toContainText('qwen3:4blokaler Server');
   await page.getByRole('switch', { name: 'Wikipedia' }).click();
   await page.getByLabel('Deine Frage').fill('Hallo');
   await page.getByRole('button', { name: 'Senden' }).click();

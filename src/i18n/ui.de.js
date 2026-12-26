@@ -8,7 +8,7 @@ export default {
   hood: 'Unter der Haube',
   about: 'Über dieses Programm',
   aboutApp: (name) => `Über ${name}`,
-  runsOn: { browser: 'läuft in deinem Browser', server: 'läuft auf deinem Server' },
+  runsOn: { browser: 'im Browser', server: 'lokaler Server' },
   chooseModel: 'Anderes Modell wählen',
 
   // Über-Fenster

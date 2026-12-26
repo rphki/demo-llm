@@ -8,7 +8,7 @@ export default {
   hood: 'Under the hood',
   about: 'About this app',
   aboutApp: (name) => `About ${name}`,
-  runsOn: { browser: 'running in your browser', server: 'running on your server' },
+  runsOn: { browser: 'in the browser', server: 'local server' },
   chooseModel: 'Choose another model',
 
   // About window

@@ -319,9 +319,11 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
   .hood { padding: 16px; }
 }
 
-/* In schmalen Fenstern bleibt vom Modell nur der Name. */
+/* Schmale Fenster */
 @media (max-width: 1260px) {
   .model-button { padding: 0 6px; }
-  .model-button .muted { display: none; }
   header, .status { column-gap: 8px; }
+}
+@media (max-width: 1100px) {
+  .model-button .muted { display: none; }
 }
