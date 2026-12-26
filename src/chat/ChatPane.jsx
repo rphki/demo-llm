@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TEXT_TYPES, allowFolder, canLinkFolder, forgetFolder, linkFolder, readDocument, readLinkedFolder, readPickedFolder, savedFolder } from '../engine/files.js';
 import { t } from '../i18n/index.js';
-import { samples } from '../sample/index.js';
+import { prompts } from './prompts.js';
 import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
 
 const Help = ({ label, onClick }) => (
@@ -23,7 +23,7 @@ export function ChatPane({ session, onExplain }) {
           <label for="prompt">{t.systemPrompt}</label>
           <span class="select">
             <select id="prompt" value={s.promptId} disabled={locked} onChange={(e) => session.pickPrompt(e.currentTarget.value)}>
-              {samples().prompts.map((p) => (
+              {prompts().map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
@@ -73,13 +73,6 @@ export function ChatPane({ session, onExplain }) {
             {s.error}
           </p>
         )}
-        <div class="examples">
-          {samples().examples.map((e) => (
-            <button type="button" key={e.id} disabled={locked} onClick={() => session.pickExample(e)}>
-              {e.q}
-            </button>
-          ))}
-        </div>
         <Question session={session} />
         <div class="line">
           <Switch on={s.step} onChange={toggle('step')} disabled={locked}>
@@ -243,7 +236,7 @@ function Folder({ session }) {
   });
 
   const count = folder?.files.length ?? 0;
-  const hint = !folder ? t.toSearch : [t.files(count), folder.skipped && t.skipped(folder.skipped), !s.searchFolder && t.switchedOff].filter(Boolean).join(', ');
+  const hint = !folder ? t.toSearch : [t.files(count), folder.partial ? t.partial : folder.skipped && t.skipped(folder.skipped), !s.searchFolder && t.switchedOff].filter(Boolean).join(', ');
 
   return (
     <div class="folder" ref={bar}>
@@ -252,7 +245,7 @@ function Folder({ session }) {
         <strong>{folder ? folder.name : t.addFolder}</strong>
         <Icon d={ICONS.down} size={12} box={14} width={2} />
       </button>
-      <span class="muted grow" title={folder?.skipped ? t.skippedTitle : undefined}>
+      <span class="muted grow" title={folder?.skipped || folder?.partial ? t.skippedTitle : undefined}>
         {hint}
       </span>
       {folder && (
@@ -271,16 +264,12 @@ function Folder({ session }) {
           <button type="button" onClick={pick}>
             {folder ? t.otherFolder : t.pickFolder}
           </button>
-          {!folder?.sample && (
-            <button type="button" onClick={run(async () => use(samples().folder))}>
-              {t.sampleFolder}
-            </button>
-          )}
           {folder && (
             <button type="button" onClick={remove}>
               {t.removeFolder}
             </button>
           )}
+          <p class="muted">{t.folderLimits}</p>
         </div>
       )}
     </div>

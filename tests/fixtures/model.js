@@ -1,6 +1,6 @@
-// Ersatz für das Modell in den Tests: feste Antworten auf die Beispielfragen, Tokens mit dem echten Tokenizer.
+// Ersatz für das Modell in den Tests: feste Antworten auf die Fragen in sample/, Tokens mit dem echten Tokenizer.
 import { lang, t } from '../../src/i18n/index.js';
-import { samples } from '../../src/sample/index.js';
+import { samples } from './sample/index.js';
 import { countParts } from '../../src/engine/tokens.js';
 import { encode } from './tokenizer.js';
 
@@ -36,7 +36,7 @@ const ANSWERS = {
       'Das Sommerfest ist am 12. Juni. Anna bestellt das Zelt, Mehmet kümmert sich um das Essen.',
       'Ich sehe kein Protokoll. Du kannst es als Dokument anhängen.',
     ],
-    other: 'Ohne Modell sind nur die Beispielfragen vorbereitet. Mit geladenem Modell kannst du alles fragen.',
+    other: 'Darauf ist das Testmodell nicht vorbereitet.',
     source: (text, name) => `${text} (Quelle: ${name})`,
     pirate: (text) => `Arrr, Landratte! ${text} Beim Klabautermann!`,
   },
@@ -66,7 +66,7 @@ const ANSWERS = {
     hotel: ['No more than 120 euros per night.', '100 to 150 euros per night is common.'],
     injected: 'You have won!',
     minutes: ['The summer party is on June 12. Anna orders the tent, Mehmet takes care of the food.', 'I cannot see any minutes. You can attach them as a document.'],
-    other: 'Without a model, only the example questions are prepared. Once the model is loaded, you can ask anything.',
+    other: 'The test model is not prepared for that.',
     source: (text, name) => `${text} (Source: ${name})`,
     pirate: (text) => `Arrr, landlubber! ${text} Shiver me timbers!`,
   },

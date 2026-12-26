@@ -13,12 +13,19 @@ const openChat = async (page, address = '/') => {
   await page.goto(address);
   await page.getByRole('button', { name: /^(Modell laden|Download the model)/ }).click();
 };
+// Ohne showDirectoryPicker nimmt die App das Dateifeld, das sich hier füllen lässt.
+const addFolder = async (page, path) => {
+  await page.locator('input[webkitdirectory]').setInputFiles(`tests/fixtures/sample/${path}`);
+  await expect(page.locator('.folder strong')).toHaveText(path);
+};
 const next = (page, name) => page.locator('.step-bar').getByRole('button', { name }).click();
 
 test('Schritt für Schritt bis zur Antwort', async ({ page }) => {
   await openChat(page);
-  await page.getByRole('button', { name: 'Wo liegen unsere Büroklammern?' }).click();
-  await expect(page.getByRole('switch', { name: 'Wikipedia' })).not.toBeChecked();
+  await expect(page.locator('.folder')).toContainText('Ordner hinzufügen');
+  await addFolder(page, 'de');
+  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByLabel('Deine Frage').fill('Wo liegen unsere Büroklammern?');
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(page.getByText('1 Fundstelle kommt in den Kontext:')).toBeVisible();
   await next(page, 'Weiter zum Kontext');
@@ -35,7 +42,7 @@ test('Nur mit Quelle: der Harness antwortet selbst', async ({ page }) => {
   await openChat(page);
   await page.getByRole('switch', { name: 'Nur mit Quelle' }).click();
   await page.getByRole('switch', { name: 'Schritt für Schritt' }).click();
-  await page.getByRole('button', { name: 'Wann ist der Betriebsausflug?' }).click();
+  await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
 });
@@ -47,9 +54,10 @@ test('Dokument anhängen und Ordner auswählen', async ({ page }) => {
     .locator('input[type=file]:not([webkitdirectory])')
     .setInputFiles({ name: 'notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('Der Schlüssel liegt unter der Matte.') });
   await expect(page.locator('.block', { hasText: 'Dein Dokument: notiz.txt' })).toContainText('Matte');
-  await page.locator('input[webkitdirectory]').setInputFiles('src/sample/de');
-  await expect(page.locator('.folder')).toContainText('de');
+  await addFolder(page, 'de');
   await expect(page.locator('.folder')).toContainText('5 Dateien');
+  await page.locator('.folder-name').click();
+  await expect(page.locator('.menu')).toContainText('bis zu 200 Textdateien');
 });
 
 test('Animationen haben eigene Adressen und laufen', async ({ page }) => {
@@ -65,17 +73,18 @@ test('Animationen haben eigene Adressen und laufen', async ({ page }) => {
   await expect(page.locator('.caption')).not.toHaveText(caption, { timeout: 8000 });
 });
 
-test('Englisch: Oberfläche, Beispiele und Suche', async ({ page }) => {
+test('Englisch: Oberfläche und Suche', async ({ page }) => {
   await openChat(page, '/?lang=en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.getByRole('switch', { name: 'Step by step' }).click();
-  await page.getByRole('button', { name: 'Where are our paper clips?' }).click();
+  await addFolder(page, 'en');
+  await page.getByRole('switch', { name: 'Wikipedia' }).click();
+  await page.getByLabel('Your question').fill('Where are our paper clips?');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('.message.assistant')).toContainText('second shelf');
   await expect(page.locator('.block', { hasText: 'Your folder: supplies.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Deutsch' }).click();
   await expect(page.getByRole('heading', { name: 'Was das Modell bekommt' })).toBeVisible();
-  await expect(page.locator('.folder')).toContainText('buero-notizen');
 });
 
 test('Die gewählte Sprache bleibt', async ({ page }) => {

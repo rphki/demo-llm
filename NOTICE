@@ -6,7 +6,7 @@ The source code is licensed under the Apache License 2.0 (see LICENSE).
 The content is licensed under Creative Commons Attribution-ShareAlike 4.0
 International (CC BY-SA 4.0, see LICENSE-CONTENT). Content means the animations and
 explanations as the app shows them, their texts and steps (src/hood/flows.js,
-src/i18n/hood.*.js), the example folder and questions (src/sample/) and the
+src/i18n/hood.*.js), the system prompts (src/chat/prompts.js) and the
 screenshots (docs/screenshots/). Please credit "Raphael Kirchner, Demo LLM" with a
 link to https://github.com/rphki/demo-llm. The program code that draws the
 animations is under the Apache License 2.0.

@@ -2,23 +2,23 @@
 import { buildContext, estimateTokens, fitContext, toPrompt } from '../engine/context.js';
 import { queryFor, searchFiles } from '../engine/search.js';
 import { num, setLang, t } from '../i18n/index.js';
-import { samples } from '../sample/index.js';
+import { prompts } from './prompts.js';
 
 export class Session {
   constructor({ model, searchWikipedia, readLinkedFolder }) {
     Object.assign(this, { model, searchWikipedia, readLinkedFolder });
     this.listeners = new Set();
-    const { prompts, folder } = samples();
+    const [first] = prompts();
     this.state = {
-      promptId: prompts[0].id,
-      system: prompts[0].text,
+      promptId: first.id,
+      system: first.text,
       editing: false,
       wikipedia: true,
       history: true,
       grounding: false,
       spotlighting: false,
       step: true,
-      folder,
+      folder: null,
       searchFolder: true,
       attachment: null,
       draft: '',
@@ -90,27 +90,16 @@ export class Session {
   }
 
   pickPrompt(id) {
-    this.change({ promptId: id, system: samples().prompts.find((p) => p.id === id).text, editing: id === 'own' });
+    this.change({ promptId: id, system: prompts().find((p) => p.id === id).text, editing: id === 'own' });
   }
 
-  pickExample({ q, set, attach }) {
-    const folder = set.searchFolder && !this.state.folder ? { folder: samples().folder } : {};
-    this.change({ ...folder, ...set, draft: q, ...(attach && !this.state.attachment ? { attachment: samples().document } : {}) });
-  }
-
-  /** Sprache wechseln. Beispiele wechseln mit, Eigenes bleibt, wie es ist. */
+  /** Sprache wechseln. Ein fertiger System-Prompt wechselt mit, ein eigener bleibt. */
   setLanguage(next) {
     const s = this.state;
-    const from = samples();
+    const text = () => prompts().find((p) => p.id === s.promptId).text;
+    const unchanged = s.system === text();
     setLang(next);
-    const to = samples();
-    const prompt = (list) => list.prompts.find((p) => p.id === s.promptId).text;
-    this.set({
-      system: s.system === prompt(from) ? prompt(to) : s.system,
-      folder: s.folder?.sample ? to.folder : s.folder,
-      attachment: s.attachment === from.document ? to.document : s.attachment,
-      draft: to.examples[from.examples.findIndex((e) => e.q === s.draft)]?.q ?? s.draft,
-    });
+    if (unchanged) this.set({ system: text() });
     if (!s.run) this.refreshPreview();
   }
 

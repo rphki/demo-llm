@@ -4,25 +4,45 @@ import { t } from '../i18n/index.js';
 export const TEXT_TYPES = ['.md', '.markdown', '.txt', '.json', '.csv'];
 const MAX_FILES = 200;
 const MAX_BYTES = 1024 * 1024;
+const MAX_TOTAL = 10 * MAX_BYTES;
+const MAX_ENTRIES = 5000;
 
 export const canLinkFolder = () => 'showDirectoryPicker' in window;
 const isText = (name) => TEXT_TYPES.some((type) => name.toLowerCase().endsWith(type));
 
-/** Liest Textdateien und zählt, was übersprungen wurde. */
-async function readAll(entries) {
+/**
+ * Liest Textdateien und zählt, was übersprungen wurde. Bei großen Ordnern hört es rechtzeitig auf,
+ * denn der Ordner wird vor jeder Suche neu gelesen.
+ */
+export async function readAll(entries) {
   const files = [];
   let skipped = 0;
+  let seen = 0;
+  let total = 0;
+  let partial = false;
   for await (const { name, getFile } of entries) {
-    if (!isText(name) || files.length >= MAX_FILES) {
+    if (++seen > MAX_ENTRIES) {
+      partial = true;
+      break;
+    }
+    if (!isText(name)) {
       skipped++;
       continue;
     }
     const file = await getFile();
-    if (file.size > MAX_BYTES) skipped++;
-    else files.push({ name, text: await file.text() });
+    if (file.size > MAX_BYTES) {
+      skipped++;
+      continue;
+    }
+    if (files.length === MAX_FILES || total + file.size > MAX_TOTAL) {
+      partial = true;
+      break;
+    }
+    total += file.size;
+    files.push({ name, text: await file.text() });
   }
   files.sort((a, b) => a.name.localeCompare(b.name, t.locale));
-  return { files, skipped };
+  return { files, skipped, partial };
 }
 
 async function* walk(dir, path = '') {

@@ -8,7 +8,7 @@ character it gets.
 
 > **Desktop computers only.** Demo LLM does not run on phones or tablets.
 
-[![Demo LLM paused before the model answers: the chat on the left, on the right the complete context with token counts for system prompt, search result and question](docs/screenshots/chat.webp)](docs/screenshots/chat.webp)
+[![Demo LLM paused before the model answers: the chat on the left, on the right the complete context with token counts for system prompt, Wikipedia result and question](docs/screenshots/chat.webp)](docs/screenshots/chat.webp)
 
 ## What you can see and try
 
@@ -60,7 +60,6 @@ npm run build      # static site in dist/
 | `src/chat/session.js` | The harness: search, context, model |
 | `src/hood/flows.js` | Steps of the animations |
 | `src/i18n/` | All texts in German and English |
-| `src/sample/` | Example folder, questions and system prompts |
 
 Add `?lang=en` or `?lang=de` to the address to open the app in a certain language. The tests replace the
 model with prepared answers. Every push to `main` is tested and published to GitHub Pages.
@@ -82,7 +81,7 @@ Demo LLM is made by Raphael Kirchner.
 ## License
 
 - **Code:** [Apache-2.0](LICENSE)
-- **Content:** the animations, explanations, examples and screenshots are licensed under
+- **Content:** the animations, explanations and screenshots are licensed under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([full text](LICENSE-CONTENT)). You may use and
   change them, also in your own courses, if you credit *Raphael Kirchner, Demo LLM* with a link to this repository
   and share your version under the same license.

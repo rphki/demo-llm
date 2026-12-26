@@ -1,6 +1,6 @@
 import { CONTEXT_SIZE } from '../config.js';
 import { num, t } from '../i18n/index.js';
-import { ICONS, Icon, Spinner } from '../ui/bits.jsx';
+import { ICONS, Icon, Spinner, Sparks } from '../ui/bits.jsx';
 
 const total = (parts) => parts.reduce((n, p) => n + p.tokens, 0);
 const byKind = (parts) =>
@@ -8,11 +8,12 @@ const byKind = (parts) =>
     .map((kind) => ({ kind, tokens: total(parts.filter((p) => p.kind === kind)) }))
     .filter((k) => k.tokens);
 const color = (kind) => ({ '--kind': `var(--${kind})` });
-const ACTIVE = { search: [1], context: [2], answer: [3, 4] };
 
 export function ContextPane({ session, onExplain }) {
   const s = session.state;
   const { run } = s;
+  // Die Suche gehört zum Kontext.
+  const active = run && (run.stage !== 'answer' ? 'context' : run.done ? 'answer' : 'model');
   const isPreview = !run && s.viewing === null;
   const current = run?.parts ? run : run ? null : s.viewing !== null ? s.records[s.viewing] : s.preview;
   const parts = current?.parts ?? s.preview.parts;
@@ -30,12 +31,21 @@ export function ContextPane({ session, onExplain }) {
         </div>
         <div class="line">
           <ol class="strip" aria-label={t.stripLabel}>
-            {t.strip.map((name, i) => (
-              <li key={name}>
-                <span class={`${run && ACTIVE[run.stage].includes(i) ? 'on' : ''} ${i === 1 && !hasSearch ? 'off' : ''}`}>{name}</span>
-                {i < t.strip.length - 1 && <Icon d={ICONS.next} size={14} box={14} width={1.8} />}
-              </li>
-            ))}
+            <li class="strip-input">
+              <span>{t.strip.question}</span>
+              <span class={active === 'context' ? 'on' : ''}>{t.strip.context}</span>
+            </li>
+            <li>
+              <Icon d={ICONS.next} size={16} box={14} width={1.8} />
+              <span class={`strip-model ${active === 'model' ? 'on' : ''}`}>
+                <Sparks on={active === 'model'} cols={3} rows={3} size={4} />
+                {t.strip.model}
+              </span>
+            </li>
+            <li>
+              <Icon d={ICONS.next} size={16} box={14} width={1.8} />
+              <span class={active === 'answer' ? 'on' : ''}>{t.strip.answer}</span>
+            </li>
           </ol>
           <button type="button" class="link" onClick={() => onExplain(run?.stage === 'answer' ? 'loop' : hasSearch ? 'rag' : 'harness')}>
             {run?.stage === 'answer' ? t.howAnswer : t.asAnimation}

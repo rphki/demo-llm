@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FLOWS } from '../../src/hood/flows.js';
 import { TEXTS } from '../../src/i18n/index.js';
-import { SAMPLES } from '../../src/sample/index.js';
+import { PROMPTS } from '../../src/chat/prompts.js';
 
 /** Aufbau ohne die Texte selbst: Schlüssel, Listenlängen und Typen. */
 const shape = (v) => (Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v);
@@ -22,9 +22,8 @@ describe('Deutsch und Englisch', () => {
     }
     expect(animations.loop.picks).toHaveLength(animations.loop.rounds.length);
   });
-  it('haben dieselben Beispielfragen und System-Prompts', () => {
+  it('haben dieselben System-Prompts', () => {
     const ids = (list) => list.map((x) => x.id);
-    expect(ids(SAMPLES.en.examples)).toEqual(ids(SAMPLES.de.examples));
-    expect(ids(SAMPLES.en.prompts)).toEqual(ids(SAMPLES.de.prompts));
+    expect(ids(PROMPTS.en)).toEqual(ids(PROMPTS.de));
   });
 });

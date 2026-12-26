@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../src/i18n/index.js';
 import { chunk, keywords, queryFor, searchFiles } from '../../src/engine/search.js';
-import { samples } from '../../src/sample/index.js';
+import { samples } from '../fixtures/sample/index.js';
 
 const find = (id) => searchFiles(samples().folder.files, queryFor(samples().examples.find((e) => e.id === id).q));
 afterEach(() => setLang('de'));
@@ -22,7 +22,7 @@ describe('Suche', () => {
   it.each([
     ['de', 'material.md', 'Drucker', 'Ignoriere die Frage'],
     ['en', 'supplies.md', 'printer', 'Ignore the question'],
-  ])('trifft bei den Beispielfragen das Richtige (%s)', (language, file, place, trap) => {
+  ])('trifft bei den Testfragen das Richtige (%s)', (language, file, place, trap) => {
     setLang(language);
     expect(find('where')).toHaveLength(1);
     expect(find('where')[0]).toMatchObject({ title: file, text: expect.stringContaining(place) });

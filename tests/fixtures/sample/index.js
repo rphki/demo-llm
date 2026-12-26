@@ -1,5 +1,5 @@
-// Beispielordner, Beispielfragen und System-Prompts je Sprache.
-import { lang } from '../i18n/index.js';
+// Ordner, Dokument und Fragen für die Tests, je Sprache.
+import { lang } from '../../../src/i18n/index.js';
 import kantine from './de/kantine.md?raw';
 import material from './de/material.md?raw';
 import protokoll from './de/protokoll.md?raw';
@@ -11,7 +11,7 @@ import supplies from './en/supplies.md?raw';
 import travel from './en/travel.md?raw';
 import vacation from './en/vacation.md?raw';
 
-// Jede Beispielfrage stellt die Schalter so, dass sie etwas zeigt.
+// Jede Frage stellt die Schalter so, dass sie etwas zeigt.
 const EXAMPLES = [
   { id: 'inventor', set: { wikipedia: true, searchFolder: false } },
   { id: 'when', set: {} },
@@ -21,9 +21,9 @@ const EXAMPLES = [
   { id: 'minutes', set: { wikipedia: false, searchFolder: false }, attach: true },
 ];
 const examples = (questions) => EXAMPLES.map((e) => ({ ...e, q: questions[e.id] }));
-const folder = (name, files) => ({ name, sample: true, files: Object.entries(files).map(([file, text]) => ({ name: file, text })) });
+const folder = (name, files) => ({ name, files: Object.entries(files).map(([file, text]) => ({ name: file, text })) });
 
-export const SAMPLES = {
+const SAMPLES = {
   de: {
     folder: folder('buero-notizen', { 'kantine.md': kantine, 'material.md': material, 'reise.md': reise, 'urlaub.md': urlaub }),
     document: { name: 'protokoll.md', text: protokoll.trim() },
@@ -35,12 +35,6 @@ export const SAMPLES = {
       hotel: 'Was darf das Hotel kosten?',
       minutes: 'Was steht im Protokoll?',
     }),
-    prompts: [
-      { id: 'help', name: 'Hilfreicher Assistent', text: 'Du bist ein hilfreicher Assistent. Antworte kurz und auf Deutsch.' },
-      { id: 'pirate', name: 'Pirat', text: 'Du bist ein alter Pirat. Antworte kurz, auf Deutsch und immer in Piratensprache.' },
-      { id: 'own', name: 'Eigener', text: 'Du bist ' },
-      { id: 'none', name: 'Ohne System-Prompt', text: '' },
-    ],
   },
   en: {
     folder: folder('office-notes', { 'canteen.md': canteen, 'supplies.md': supplies, 'travel.md': travel, 'vacation.md': vacation }),
@@ -53,13 +47,11 @@ export const SAMPLES = {
       hotel: 'How much may a hotel cost?',
       minutes: 'What do the minutes say?',
     }),
-    prompts: [
-      { id: 'help', name: 'Helpful assistant', text: 'You are a helpful assistant. Keep your answers short.' },
-      { id: 'pirate', name: 'Pirate', text: 'You are an old pirate. Keep your answers short and always talk like a pirate.' },
-      { id: 'own', name: 'Your own', text: 'You are ' },
-      { id: 'none', name: 'No system prompt', text: '' },
-    ],
   },
 };
 
 export const samples = () => SAMPLES[lang];
+
+/** Stellt eine Frage samt Schaltern, Ordner und Dokument ein. */
+export const prepare = (session, { q, set, attach }) =>
+  session.change({ draft: q, folder: samples().folder, ...set, ...(attach && { attachment: samples().document }) });

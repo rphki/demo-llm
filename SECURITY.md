@@ -37,8 +37,7 @@ Relevant are, for example:
 
 Not in scope:
 
-- prompt injection, wrong answers and made-up facts from the model. Showing them is the purpose of the app,
-- the example folder, which contains a harmless prompt injection on purpose.
+- prompt injection, wrong answers and made-up facts from the model. Showing them is the purpose of the app.
 
 ## How the project handles security
 

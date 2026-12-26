@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../src/chat/session.js';
 import { isMobile } from '../../src/engine/device.js';
 import { setLang, t } from '../../src/i18n/index.js';
-import { samples } from '../../src/sample/index.js';
 import { createTestModel, testWikipedia } from '../fixtures/model.js';
+import { prepare, samples } from '../fixtures/sample/index.js';
 
 const EXAMPLES = samples().examples;
 afterEach(() => setLang('de'));
@@ -14,7 +14,7 @@ function start(over = {}) {
   const session = new Session({ model, searchWikipedia: testWikipedia, ...over });
   session.change({ step: false });
   const ask = async (example, more) => {
-    session.pickExample(example);
+    prepare(session, example);
     if (more) session.change(more);
     await session.send();
     return session.state.messages.at(-1);
@@ -52,7 +52,7 @@ describe('Session', () => {
   });
   it('hält im Schrittmodus vor jedem Schritt und nimmt geänderte Suchwörter', async () => {
     const { session, model } = start();
-    session.pickExample(EXAMPLES[2]);
+    prepare(session, EXAMPLES[2]);
     session.change({ step: true });
     await session.send();
     expect(session.state.run).toMatchObject({ stage: 'search', busy: false, query: 'Büroklammern' });
@@ -79,11 +79,12 @@ describe('Session', () => {
     await ask(EXAMPLES[2]);
     expect(session.state).toMatchObject({ draft: EXAMPLES[2].q, messages: [], run: null, error: 'Gerät verloren' });
   });
-  it('wechselt mit der Sprache die Beispiele, aber nichts Eigenes', async () => {
+  it('startet leer, ohne Ordner und Dokument', () => {
+    expect(start().session.state).toMatchObject({ folder: null, attachment: null, draft: '' });
+  });
+  it('wechselt mit der Sprache den fertigen System-Prompt, aber nichts Eigenes', () => {
     const { session } = start();
-    session.pickExample(EXAMPLES[5]);
     session.setLanguage('en');
-    expect(session.state).toMatchObject({ draft: 'What do the minutes say?', attachment: { name: 'minutes.md' }, folder: { name: 'office-notes' } });
     expect(session.state.system).toContain('You are');
     const own = { draft: 'My question', system: 'Be kind.', attachment: { name: 'a.txt', text: 'a' }, folder: { name: 'mine', files: [] } };
     session.change(own);
@@ -92,7 +93,7 @@ describe('Session', () => {
   });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();
-    session.pickExample(EXAMPLES[0]);
+    prepare(session, EXAMPLES[0]);
     const sending = session.send();
     session.reset();
     await sending;
