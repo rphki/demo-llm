@@ -107,7 +107,6 @@ export default {
   request: (n) => `Anfrage ${n}`,
   sent: 'abgeschickt',
   nextRequest: 'Nächste Anfrage',
-  showNext: 'Nächste Anfrage ansehen',
   stripLabel: 'Ablauf einer Anfrage',
   strip: { question: 'Frage', context: 'Kontext', model: 'Modell', answer: 'Antwort' },
   howAnswer: 'So entsteht die Antwort',

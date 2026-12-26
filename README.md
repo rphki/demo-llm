@@ -43,7 +43,7 @@ Hugging Face and GitHub.
 ## Development
 
 Demo LLM is built with [WebLLM](https://github.com/mlc-ai/web-llm), [Qwen3 1.7B](https://huggingface.co/Qwen/Qwen3-1.7B),
-Preact and Vite.
+Preact, marked and Vite.
 
 ```bash
 npm ci

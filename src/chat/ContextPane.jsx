@@ -55,7 +55,7 @@ export function ContextPane({ session, onExplain }) {
           <strong class="total">{num(total(parts))}</strong>
           {t.tokenShare(num(CONTEXT_SIZE), Math.max(1, Math.round((total(parts) / CONTEXT_SIZE) * 100)))}
         </div>
-        <Growth session={session} parts={parts} isPreview={isPreview} willSearch={willSearch} />
+        <Growth session={session} parts={parts} />
         <p>{s.history ? t.historyOn : t.historyOff}</p>
         <Dropped dropped={current?.dropped} />
         <div class="legend">
@@ -75,10 +75,13 @@ export function ContextPane({ session, onExplain }) {
 }
 
 /** Ein Balken je Anfrage: Länge = Größe des Kontexts, Farben = Anteile. */
-function Growth({ session, parts, isPreview, willSearch }) {
-  const { records, run, viewing } = session.state;
+function Growth({ session, parts }) {
+  const { records, run, viewing, preview } = session.state;
+  const willSearch = !run && session.hasSearch;
   const rows = records.map((r) => r.parts);
-  if (isPreview || (run && !run.done)) rows.push(parts);
+  // Die nächste Anfrage steht immer dabei, sonst ändern die Balken beim Auswählen ihre Größe.
+  if (!run) rows.push(preview.parts);
+  else if (!run.done) rows.push(parts);
   const shown = rows.slice(-4);
   const offset = rows.length - shown.length;
   const max = Math.max(...rows.map(total));
@@ -87,7 +90,7 @@ function Growth({ session, parts, isPreview, willSearch }) {
     <div role="group" aria-label={t.growthLabel} class="growth">
       {shown.map((row, i) => {
         const n = i + offset;
-        const next = isPreview && n >= records.length;
+        const next = !run && n >= records.length;
         const name = next ? t.nextRequest : t.request(n + 1);
         return (
           <button type="button" key={n} aria-pressed={n === selected} disabled={!!run} aria-label={t.growthButton(name, num(total(row)))} onClick={() => session.set({ viewing: n < records.length ? n : null })}>
@@ -104,11 +107,6 @@ function Growth({ session, parts, isPreview, willSearch }) {
           </button>
         );
       })}
-      {!isPreview && !run && (
-        <button type="button" class="link" onClick={() => session.set({ viewing: null })}>
-          {t.showNext}
-        </button>
-      )}
     </div>
   );
 }

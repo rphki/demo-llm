@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { TEXT_TYPES, allowFolder, canLinkFolder, forgetFolder, linkFolder, readDocument, readLinkedFolder, readPickedFolder, savedFolder } from '../engine/files.js';
 import { t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
+import { Markdown } from '../ui/Markdown.jsx';
 import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
 
 const Help = ({ label, onClick }) => (
@@ -94,13 +95,13 @@ function Messages({ session }) {
         {!messages.length && <p class="muted">{t.empty}</p>}
         {messages.map((m, i) => (
           <div key={i} class={`message ${m.role}`}>
-            {m.text}
+            {m.role === 'assistant' ? <Markdown text={m.text} /> : m.text}
             {m.meta && <div class="meta">{m.meta}</div>}
           </div>
         ))}
         {run && !run.done && (
           <div class="message assistant">
-            {run.stage === 'answer' && run.answer}
+            {run.stage === 'answer' && <Markdown text={run.answer} />}
             {run.busy ? (
               <div class="meta waiting">
                 {run.stage === 'answer' ? <Sparks on cols={7} rows={3} /> : <Spinner />}
