@@ -7,56 +7,48 @@ import { num, t } from '../i18n/index.js';
 import { prompts } from './prompts.js';
 import { Markdown } from '../ui/Markdown.jsx';
 import { SourceLink } from '../ui/SourceLink.jsx';
-import { ICONS, Icon, Sparks, Spinner, Switch } from '../ui/bits.jsx';
+import { ICONS, Icon, Sparks, Spinner, Switch, Tip } from '../ui/bits.jsx';
 
-export function ChatPane({ session, onExplain }) {
+export function ChatPane({ session }) {
   const s = session.state;
   const locked = !!s.run;
-  const toggle = (key) => (value) => session.change({ [key]: value });
+  const [editing, setEditing] = useState(false);
 
   return (
     <section class="pane chat" aria-label={t.chat}>
       <div class="chat-head">
         <div class="line">
           <h2>{t.chat}</h2>
-          <label for="prompt">{t.systemPrompt}</label>
-          <span class="select">
-            <select id="prompt" value={s.promptId} disabled={locked} onChange={(e) => session.pickPrompt(e.currentTarget.value)}>
-              {prompts().map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <Icon d={ICONS.down} size={14} box={14} width={2} />
-          </span>
-          {s.promptId !== 'none' && (
-            <button type="button" class="link" onClick={() => session.set({ editing: !s.editing })}>
-              {s.editing ? t.done : t.edit}
+          <Tip title={`${t.systemPrompt}: ${prompts().find((p) => p.id === s.promptId).name}`} text={s.system} footer={t.clickToChange}>
+            <button type="button" class="action prompt-button" aria-label={t.editPrompt} disabled={locked} onClick={() => setEditing(true)}>
+              <Icon d={ICONS.prompt} size={26} box={24} width={1.5} />
             </button>
-          )}
-          <button type="button" class="link push" onClick={() => session.reset()}>
-            {t.newChat}
-          </button>
+          </Tip>
         </div>
-        {s.editing && s.promptId !== 'none' && (
-          <textarea class="prompt-edit" aria-label={t.editPrompt} rows="3" maxLength={2000} disabled={locked} value={s.system} onInput={(e) => session.change({ system: e.currentTarget.value })} />
-        )}
         <div class="line switches">
           <div class="levels" role="group" aria-label={t.wikipedia}>
-            <span>{t.wikipedia}:</span>
+            <Tip title={t.wikipedia} text={t.tips.wikipedia} footer={t.tips.wikipediaPrivacy}>
+              <span>{t.wikipedia}:</span>
+            </Tip>
             <div class="segments">
-              {Object.entries(t.wikipediaLevels).map(([level, [name, title]]) => (
-                <button type="button" key={level} title={title} aria-pressed={s.wikipedia === level} disabled={locked} onClick={() => session.change({ wikipedia: level })}>
-                  {name}
-                </button>
+              {Object.entries(t.wikipediaLevels).map(([level, [name, text]]) => (
+                <Tip key={level} title={`${t.wikipedia}: ${name}`} text={text}>
+                  <button type="button" aria-pressed={s.wikipedia === level} disabled={locked} onClick={() => session.change({ wikipedia: level })}>
+                    {name}
+                  </button>
+                </Tip>
               ))}
             </div>
           </div>
-          <Switch on={s.history} onChange={toggle('history')} disabled={locked}>
-            {t.history}
-          </Switch>
+          <Tip title={t.history} text={t.tips.history}>
+            <Switch on={s.history} onChange={(history) => session.change({ history })} disabled={locked}>
+              {t.history}
+            </Switch>
+          </Tip>
         </div>
+        <button type="button" class="link" onClick={() => session.reset()}>
+          {t.newChat}
+        </button>
       </div>
 
       <Messages session={session} />
@@ -68,14 +60,41 @@ export function ChatPane({ session, onExplain }) {
           </p>
         )}
         <Question session={session} />
-        <div class="line">
-          <Switch on={s.step} onChange={toggle('step')} disabled={locked}>
-            {t.stepByStep}
-          </Switch>
-          <span class="muted">{s.step ? t.stepOn : t.stepOff}</span>
-        </div>
       </div>
+      {editing && <SystemPrompt session={session} onClose={() => setEditing(false)} />}
     </section>
+  );
+}
+
+/** Fenster zum Wählen und Ändern des System-Prompts. Änderungen gelten sofort. */
+function SystemPrompt({ session, onClose }) {
+  const s = session.state;
+  const dialog = useRef();
+  useEffect(() => dialog.current.showModal(), []);
+  return (
+    <dialog ref={dialog} class="models prompt-dialog" aria-label={t.systemPrompt} onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
+      <div>
+        <div class="line between">
+          <h2>{t.systemPrompt}</h2>
+          <button type="button" class="link" onClick={() => dialog.current.close()}>
+            {t.close}
+          </button>
+        </div>
+        <span class="select">
+          <select aria-label={t.pickPrompt} value={s.promptId} onChange={(e) => session.pickPrompt(e.currentTarget.value)}>
+            {prompts().map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <Icon d={ICONS.down} size={14} box={14} width={2} />
+        </span>
+        {s.promptId !== 'none' && (
+          <textarea class="prompt-edit" aria-label={t.editPrompt} rows="6" maxLength={2000} value={s.system} onInput={(e) => session.change({ system: e.currentTarget.value })} />
+        )}
+      </div>
+    </dialog>
   );
 }
 
@@ -85,7 +104,7 @@ const Sources = ({ sources }) => (
     {sources.map((s, i) => (
       <Fragment key={s.title}>
         {i > 0 && ', '}
-        <SourceLink source={s}>{s.title}</SourceLink>
+        <SourceLink source={s}>{s.kind === 'hits' ? `WP: ${s.name}` : s.title}</SourceLink>
       </Fragment>
     ))}
   </div>
@@ -146,10 +165,10 @@ function Message({ session, index, message: m, question }) {
       <Markdown text={m.text} sources={m.sources} />
       {m.sources?.length > 0 && <Sources sources={m.sources} />}
       {m.note && <div class="meta">{m.note}</div>}
-      {m.meta && <div class="meta">{m.meta}</div>}
       <div class="actions">
         <Copy session={session} icon={ICONS.copy} label={t.copyAnswer} text={m.text} />
         <Copy session={session} icon={ICONS.talk} label={t.copyBoth} text={t.questionAndAnswer(question, m.text)} />
+        <span class="tokens-used">{m.meta}</span>
       </div>
     </div>
   );

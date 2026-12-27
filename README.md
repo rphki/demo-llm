@@ -23,6 +23,7 @@ character it gets.
   *Agentic*: the model names the article that helps most, chooses its sections by their headings, picks other
   articles from a list and sorts out what does not fit. If nothing is left, it tries again, up to three rounds. The *Search* tab shows every round, including what the model received and wrote.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
+  Move the mouse over a switch to read what it does.
   *Grounding* tells the model to answer only with a source, *Spotlighting* marks foreign text and helps against
   prompt injection.
 - **Try again.** Change a setting and regenerate any answer to compare. Copy buttons take the question, the

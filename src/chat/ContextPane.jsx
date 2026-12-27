@@ -2,7 +2,7 @@ import { Fragment } from 'preact';
 import { CONTEXT_SIZE } from '../config.js';
 import { num, t } from '../i18n/index.js';
 import { SourceLink } from '../ui/SourceLink.jsx';
-import { ICONS, Icon, Spinner, Sparks } from '../ui/bits.jsx';
+import { ICONS, Icon, Spinner, Sparks, Switch, Tip } from '../ui/bits.jsx';
 
 const total = (parts) => parts.reduce((n, p) => n + p.tokens, 0);
 const byKind = (parts) =>
@@ -19,19 +19,16 @@ export function ContextPane({ session, onExplain }) {
   const isPreview = !run && s.viewing === null;
   const current = run?.parts ? run : run ? null : s.viewing !== null ? s.records[s.viewing] : s.preview;
   const parts = current?.parts ?? s.preview.parts;
-  const number = (run ? run.slot : s.viewing) + 1;
   const hasSearch = session.hasSearch;
   const willSearch = isPreview && hasSearch;
   const sources = [s.wikipedia !== 'off' && t.sourceNames.wikipedia, s.searchFolder && s.folder && t.sourceNames.folder].filter(Boolean).join(t.sourceNames.and);
+  const explain = run?.stage === 'answer' ? t.howAnswer : t.asAnimation;
 
   return (
     <section class="pane context" aria-label={t.context}>
       <div class="context-head">
-        <div class="line between">
-          <h2>{t.contextTitle}</h2>
-          <span class="muted">{isPreview ? t.nextRequestInfo : t.request(number) + (run ? '' : `, ${t.sent}`)}</span>
-        </div>
-        <div class="line">
+        <h2>{t.contextTitle}</h2>
+        <div class="line strip-line">
           <ol class="strip" aria-label={t.stripLabel}>
             <li class="strip-input">
               <span>{t.strip.question}</span>
@@ -49,8 +46,15 @@ export function ContextPane({ session, onExplain }) {
               <span class={active === 'answer' ? 'on' : ''}>{t.strip.answer}</span>
             </li>
           </ol>
-          <button type="button" class="link" onClick={() => onExplain(run?.stage === 'answer' ? 'loop' : hasSearch ? 'rag' : 'harness')}>
-            {run?.stage === 'answer' ? t.howAnswer : t.asAnimation}
+          <Tip title={t.stepByStep} text={t.tips.step}>
+            <Switch on={s.step} onChange={(step) => session.change({ step })} disabled={!!run}>
+              {t.stepByStep}
+            </Switch>
+          </Tip>
+          <button type="button" class="link animation-link" title={explain} aria-label={explain} onClick={() => onExplain(run?.stage === 'answer' ? 'loop' : hasSearch ? 'rag' : 'harness')}>
+            <Icon d={ICONS.play} size={16} box={24} width={2} />
+            <span class="long">{explain}</span>
+            <span class="short">{t.animation}</span>
           </button>
         </div>
         <div>

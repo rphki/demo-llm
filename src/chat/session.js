@@ -30,7 +30,6 @@ export class Session {
       info,
       promptId: first.id,
       system: first.text,
-      editing: false,
       // 'off', 'simple' oder 'agentic'
       wikipedia: 'simple',
       history: true,
@@ -122,7 +121,7 @@ export class Session {
   }
 
   pickPrompt(id) {
-    this.change({ promptId: id, system: prompts().find((p) => p.id === id).text, editing: id === 'own' });
+    this.change({ promptId: id, system: prompts().find((p) => p.id === id).text });
   }
 
   /** Sprache wechseln. Ein fertiger System-Prompt wechselt mit, ein eigener bleibt. */

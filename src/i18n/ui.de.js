@@ -99,8 +99,8 @@ export default {
   // Chat
   systemPrompt: 'System-Prompt',
   editPrompt: 'System-Prompt bearbeiten',
-  edit: 'Bearbeiten',
-  done: 'Fertig',
+  pickPrompt: 'Vorlage',
+  clickToChange: 'Klicken, um zu ändern',
   newChat: 'Neuer Chat',
   wikipedia: 'Wikipedia',
   wikipediaLevels: {
@@ -111,13 +111,19 @@ export default {
   history: 'Verlauf',
   grounding: 'Grounding',
   spotlighting: 'Spotlighting',
-  whatIs: (name) => `Was ist ${name}?`,
-  securityInfo: {
-    grounding: 'Das Modell soll nur mit Quelle antworten.',
-    spotlighting: 'Fremder Text wird markiert, das hilft gegen Prompt Injection.',
+  // Erklärungen beim Drüberfahren mit der Maus
+  tips: {
+    wikipedia:
+      'Eine richtige Websuche geht hier nicht, denn Suchmaschinen lassen sich nicht direkt aus dem Browser abfragen. Als Ersatz durchsucht die App Wikipedia. Das Prinzip ist gleich: Die Fundstellen kommen in den Kontext, und das Modell antwortet damit.',
+    wikipediaPrivacy: 'An Wikipedia gehen nur die Suchwörter.',
+    thinking: 'Das Modell schreibt erst seine Überlegungen auf und antwortet dann. Das hilft bei kniffligen Fragen, dauert aber länger.',
+    grounding: 'Das Modell soll nur mit Quelle antworten. Das hilft gegen erfundene Antworten.',
+    spotlighting: 'Fremder Text wird markiert, damit das Modell ihn von deinen Anweisungen unterscheidet. Das hilft gegen Prompt Injection.',
+    history:
+      'Das Modell hat kein Gedächtnis. Eingeschaltet schickt die App das bisherige Gespräch bei jeder Frage mit. Ausgeschaltet sieht das Modell nur die neue Frage.',
+    step: 'Eingeschaltet hält die App nach dem Senden vor jedem Schritt an, und du kannst in Ruhe mitlesen. Ausgeschaltet kommt die Antwort sofort.',
   },
   thinking: 'Thinking',
-  thinkingTitle: 'Das Modell denkt vor der Antwort schriftlich nach. Das dauert länger.',
   thinkingImpossible: 'Dieses Modell kann kein Thinking.',
   thinkingNow: 'Das Modell denkt nach …',
   showThinking: (n) => `Thinking ansehen (${n} Tokens)`,
@@ -156,8 +162,6 @@ export default {
   stop: 'Anhalten',
   send: 'Senden',
   stepByStep: 'Schritt für Schritt',
-  stepOn: 'Nach dem Senden hält die App vor jedem Schritt an.',
-  stepOff: 'Die Antwort kommt sofort, ohne Zwischenstopps.',
 
   // Ordner und Dokument
   addFolder: 'Ordner hinzufügen',
@@ -181,14 +185,13 @@ export default {
   // Kontext
   context: 'Kontext',
   contextTitle: 'Was das Modell bekommt',
-  nextRequestInfo: 'Nächste Anfrage, noch nicht abgeschickt',
   request: (n) => `Anfrage ${n}`,
-  sent: 'abgeschickt',
   nextRequest: 'Nächste Anfrage',
   stripLabel: 'Ablauf einer Anfrage',
   strip: { question: 'Frage', context: 'Kontext', model: 'Modell', answer: 'Antwort' },
   howAnswer: 'So entsteht die Antwort',
   asAnimation: 'Ablauf als Animation',
+  animation: 'Animation',
   tokenShare: (size, percent) => ` von ${size} Tokens, das sind ${percent} % des Kontextfensters`,
   tokenShareServer: (size) => ` Tokens, geschätzt. Mehr als ${size} schickt die App nicht an deinen Server.`,
   historyOn: 'Der Verlauf geht jedes Mal komplett mit und wird immer länger.',
@@ -209,6 +212,7 @@ export default {
   stepWriting: 'Das Modell schreibt Token für Token.',
   stepDoneHistory: 'Das Modell hat geantwortet. Beim nächsten Mal steht die Antwort im Verlauf.',
   stepDoneForgets: 'Das Modell hat geantwortet. Der Verlauf ist aus, also vergisst es sie sofort.',
+  done: 'Fertig',
   toContext: 'Weiter zum Kontext',
   searchAgain: 'Weitersuchen',
   abortHere: 'Hier abbrechen',

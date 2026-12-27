@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { NAME } from '../config.js';
 
 export const Logo = ({ size }) => (
@@ -37,42 +37,73 @@ export const ICONS = {
   again: 'M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   talk: 'M3 3h13v8H8l-3 3v-3H3zM10 15v1h6l3 4v-4h2V8h-1',
+  prompt:
+    'M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14.4 10.5a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 1 1 4.8 0M12 8.1V6.3M12 12.9v1.8M14.4 10.5h1.8M9.6 10.5H7.8M13.7 8.8L15 7.5M10.3 12.2L9 13.5M13.7 12.2l1.3 1.3M10.3 8.8L9 7.5',
+  play: 'M7 4.5v15l12-7.5z',
   check: 'M4 12.5l5.5 5.5L20 7',
   next: 'M1 6h11M8 2l4 4-4 4',
 };
 
-export const Switch = ({ on, onChange, children, disabled, title }) => (
-  <button type="button" role="switch" title={title} aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} class="switch">
+export const Switch = ({ on, onChange, children, disabled }) => (
+  <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} class="switch">
     <span aria-hidden="true" class="track" />
     {children}
   </button>
 );
 
-/** Fragezeichen mit einer kurzen Erklärung. Sie erscheint beim Klick und verschwindet beim nächsten Klick daneben. */
-export function Help({ label, text, link, onLink }) {
-  const [open, setOpen] = useState(false);
+const TIP_WIDTH = 300;
+
+/** Erklärung, die beim Drüberfahren mit der Maus erscheint, bei Bedienung mit der Tastatur beim Fokus. */
+export function Tip({ title, text, footer, action, onAction, children }) {
+  const [at, setAt] = useState(null);
   const box = useRef();
+  const timer = useRef();
+  const id = useId();
+  const show = () => {
+    const r = box.current.getBoundingClientRect();
+    setAt({ top: r.bottom, left: Math.max(12, Math.min(r.left + r.width / 2 - TIP_WIDTH / 2, innerWidth - TIP_WIDTH - 12)) });
+  };
+  const hide = () => {
+    clearTimeout(timer.current);
+    setAt(null);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!open) return;
-    const close = (e) => (e.type === 'keydown' ? e.key === 'Escape' : !box.current.contains(e.target)) && setOpen(false);
-    addEventListener('pointerdown', close);
+    if (!at) return;
+    const close = (e) => e.key === 'Escape' && hide();
     addEventListener('keydown', close);
-    return () => {
-      removeEventListener('pointerdown', close);
-      removeEventListener('keydown', close);
-    };
-  }, [open]);
+    return () => removeEventListener('keydown', close);
+  }, [at]);
   return (
-    <span class="help" ref={box}>
-      <button type="button" title={text} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>?</span>
-      </button>
-      {open && (
-        <span class="help-box">
-          {text}
-          <button type="button" class="link" onClick={onLink}>
-            {link}
-          </button>
+    <span
+      class="tip"
+      ref={box}
+      aria-describedby={at ? id : undefined}
+      onMouseEnter={() => (timer.current = setTimeout(show, 200))}
+      onMouseLeave={hide}
+      onFocusCapture={(e) => e.target.matches(':focus-visible') && show()}
+      onBlurCapture={(e) => !box.current.contains(e.relatedTarget) && hide()}
+    >
+      {children}
+      {at && (
+        <span class="tip-place" style={{ top: `${at.top}px`, left: `${at.left}px`, width: `${TIP_WIDTH}px` }}>
+          <span class="tip-box" id={id} role="tooltip">
+            <strong>{title}</strong>
+            {text && <span class="tip-text">{text}</span>}
+            {footer && <span class="muted">{footer}</span>}
+            {action && (
+              <button
+                type="button"
+                class="link"
+                onClick={() => {
+                  hide();
+                  onAction();
+                }}
+              >
+                {action}
+              </button>
+            )}
+          </span>
         </span>
       )}
     </span>

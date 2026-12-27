@@ -111,10 +111,33 @@ test('Grounding: der Harness antwortet selbst', async ({ page }) => {
   await page.getByLabel('Deine Frage').fill('Wann ist der Betriebsausflug?');
   await page.getByLabel('Deine Frage').press('Enter');
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
-  await page.getByRole('button', { name: 'Was ist Spotlighting?' }).click();
-  await expect(page.locator('.help-box')).toContainText('Prompt Injection');
-  await page.locator('.help-box').getByRole('button', { name: 'Ablauf als Animation' }).click();
+  await page.getByRole('switch', { name: 'Spotlighting' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Prompt Injection');
+  await page.getByRole('tooltip').getByRole('button', { name: 'Ablauf als Animation' }).click();
   await expect(page).toHaveURL(/#unter-der-haube\/spotlighting$/);
+});
+
+test('System-Prompt: Tooltip und Fenster', async ({ page }) => {
+  await openChat(page);
+  const button = page.getByRole('button', { name: 'System-Prompt bearbeiten' });
+  await button.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toContainText('System-Prompt: Hilfreicher Assistent');
+  await expect(tip).toContainText('Antworte kurz und auf Deutsch.');
+  await expect(tip).toContainText('Klicken, um zu ändern');
+  await page.getByText('Wikipedia:', { exact: true }).hover();
+  await expect(tip).toContainText('Websuche');
+  await button.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Vorlage').selectOption('Eigener');
+  await dialog.getByLabel('System-Prompt bearbeiten').fill('Du bist ein Koch.');
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.block', { hasText: 'System-Prompt' })).toContainText('Du bist ein Koch.');
+  await button.hover();
+  await expect(tip).toContainText('Du bist ein Koch.');
+  await page.mouse.move(400, 500);
+  await expect(tip).toHaveCount(0);
 });
 
 test('Dokument anhängen und Ordner auswählen', async ({ page }) => {
@@ -168,6 +191,7 @@ test('Über-Fenster', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Über Demo LLM' }).click();
   await expect(page.getByRole('dialog')).toContainText('Raphael Kirchner');
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'WebLLM' })).toHaveAttribute('href', 'https://github.com/mlc-ai/web-llm');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 });

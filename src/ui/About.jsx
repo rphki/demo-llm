@@ -28,6 +28,10 @@ export function About({ onClose }) {
           <a href="licenses.txt" target="_blank">
             open source software
           </a>
+          , above all{' '}
+          <a href="https://github.com/mlc-ai/web-llm" target="_blank" rel="noopener">
+            WebLLM
+          </a>
         </p>
         <p>
           {t.tagline[0]}

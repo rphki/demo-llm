@@ -99,8 +99,8 @@ export default {
   // Chat
   systemPrompt: 'System prompt',
   editPrompt: 'Edit system prompt',
-  edit: 'Edit',
-  done: 'Done',
+  pickPrompt: 'Template',
+  clickToChange: 'Click to change',
   newChat: 'New chat',
   wikipedia: 'Wikipedia',
   wikipediaLevels: {
@@ -111,13 +111,18 @@ export default {
   history: 'History',
   grounding: 'Grounding',
   spotlighting: 'Spotlighting',
-  whatIs: (name) => `What is ${name}?`,
-  securityInfo: {
-    grounding: 'The model should only answer with a source.',
-    spotlighting: 'Foreign text is marked, which helps against prompt injection.',
+  // Explanations on mouse over
+  tips: {
+    wikipedia:
+      'A real web search does not work here because search engines cannot be queried directly from the browser. As a substitute, the app searches Wikipedia. The principle is the same: the results go into the context, and the model uses them to answer.',
+    wikipediaPrivacy: 'Only the search words go to Wikipedia.',
+    thinking: 'The model writes down its reasoning first and then answers. This helps with tricky questions but takes longer.',
+    grounding: 'The model should only answer with a source. This helps against made-up answers.',
+    spotlighting: 'Foreign text is marked so that the model can tell it from your instructions. This helps against prompt injection.',
+    history: 'The model has no memory. When this is on, the app sends the conversation so far with every question. When it is off, the model only sees the new question.',
+    step: 'When this is on, the app pauses before every step after sending, so you can read along. When it is off, the answer comes right away.',
   },
   thinking: 'Thinking',
-  thinkingTitle: 'The model thinks in writing before it answers. This takes longer.',
   thinkingImpossible: 'This model cannot do thinking.',
   thinkingNow: 'The model is thinking …',
   showThinking: (n) => `Show thinking (${n} tokens)`,
@@ -156,8 +161,6 @@ export default {
   stop: 'Stop',
   send: 'Send',
   stepByStep: 'Step by step',
-  stepOn: 'After sending, the app pauses before every step.',
-  stepOff: 'The answer comes right away, without pauses.',
 
   // Folder and document
   addFolder: 'Add a folder',
@@ -181,14 +184,13 @@ export default {
   // Context
   context: 'Context',
   contextTitle: 'What the model gets',
-  nextRequestInfo: 'Next request, not sent yet',
   request: (n) => `Request ${n}`,
-  sent: 'sent',
   nextRequest: 'Next request',
   stripLabel: 'Steps of a request',
   strip: { question: 'Question', context: 'Context', model: 'Model', answer: 'Answer' },
   howAnswer: 'How the answer is made',
   asAnimation: 'Watch as animation',
+  animation: 'Animation',
   tokenShare: (size, percent) => ` of ${size} tokens, that is ${percent}% of the context window`,
   tokenShareServer: (size) => ` tokens, estimated. The app never sends more than ${size} to your server.`,
   historyOn: 'The whole history is sent every time and keeps growing.',
@@ -209,6 +211,7 @@ export default {
   stepWriting: 'The model writes token by token.',
   stepDoneHistory: 'The model has answered. Next time, the answer is part of the history.',
   stepDoneForgets: 'The model has answered. History is off, so it forgets the answer right away.',
+  done: 'Done',
   toContext: 'On to the context',
   searchAgain: 'Search again',
   abortHere: 'Stop here',

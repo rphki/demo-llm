@@ -12,7 +12,7 @@ import { findArticles, readArticles } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
 import { lang, setLang, t } from '../i18n/index.js';
 import { About } from './About.jsx';
-import { Brand, Help, ICONS, Icon, Logo, Switch } from './bits.jsx';
+import { Brand, ICONS, Icon, Logo, Switch, Tip } from './bits.jsx';
 import { Models } from './Models.jsx';
 import { Start } from './Start.jsx';
 
@@ -143,25 +143,25 @@ export function App() {
             </button>
           )}
           {session && !hood && (
-            <Switch
-              on={session.state.thinking && session.state.info.thinks}
-              onChange={(thinking) => session.change({ thinking })}
-              disabled={!!session.state.run || !session.state.info.thinks}
-              title={session.state.info.thinks ? t.thinkingTitle : t.thinkingImpossible}
-            >
-              {t.thinking}
-            </Switch>
-          )}
-          {session &&
-            !hood &&
-            ['grounding', 'spotlighting'].map((id) => (
-              <span key={id} class="with-help">
-                <Switch on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run} title={t.securityInfo[id]}>
-                  {t[id]}
+            <>
+              <Tip title={t.thinking} text={t.tips.thinking} footer={!session.state.info.thinks && t.thinkingImpossible}>
+                <Switch
+                  on={session.state.thinking && session.state.info.thinks}
+                  onChange={(thinking) => session.change({ thinking })}
+                  disabled={!!session.state.run || !session.state.info.thinks}
+                >
+                  {t.thinking}
                 </Switch>
-                <Help label={t.whatIs(t[id])} text={t.securityInfo[id]} link={t.asAnimation} onLink={() => showHood(id)} />
-              </span>
-            ))}
+              </Tip>
+              {['grounding', 'spotlighting'].map((id) => (
+                <Tip key={id} title={t[id]} text={t.tips[id]} action={t.asAnimation} onAction={() => showHood(id)}>
+                  <Switch on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run}>
+                    {t[id]}
+                  </Switch>
+                </Tip>
+              ))}
+            </>
+          )}
         </span>
         <button type="button" class="header-link about-link" onClick={() => setAbout(true)}>
           {t.aboutApp(APP_NAME)}
@@ -174,7 +174,7 @@ export function App() {
       {!hood && !session && <Start mobile={MOBILE} device={device} model={choice} loading={loading} error={error} onLoad={choose} onModels={() => setPicking(true)} onHood={() => showHood()} />}
       {session && (
         <div class="split" hidden={hood}>
-          <ChatPane session={session} onExplain={showHood} />
+          <ChatPane session={session} />
           <ContextPane session={session} onExplain={showHood} />
         </div>
       )}
