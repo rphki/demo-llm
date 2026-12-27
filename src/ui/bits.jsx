@@ -61,7 +61,9 @@ export function Tip({ title, text, footer, action, onAction, children }) {
   const id = useId();
   const show = () => {
     const r = box.current.getBoundingClientRect();
-    setAt({ top: r.bottom, left: Math.max(12, Math.min(r.left + r.width / 2 - TIP_WIDTH / 2, innerWidth - TIP_WIDTH - 12)) });
+    // Unten im Fenster klappt die Erklärung nach oben auf.
+    const place = r.bottom > innerHeight - 220 ? { bottom: `${innerHeight - r.top}px` } : { top: `${r.bottom}px` };
+    setAt({ ...place, left: `${Math.max(12, Math.min(r.left + r.width / 2 - TIP_WIDTH / 2, innerWidth - TIP_WIDTH - 12))}px` });
   };
   const hide = () => {
     clearTimeout(timer.current);
@@ -72,7 +74,11 @@ export function Tip({ title, text, footer, action, onAction, children }) {
     if (!at) return;
     const close = (e) => e.key === 'Escape' && hide();
     addEventListener('keydown', close);
-    return () => removeEventListener('keydown', close);
+    addEventListener('scroll', hide, true);
+    return () => {
+      removeEventListener('keydown', close);
+      removeEventListener('scroll', hide, true);
+    };
   }, [at]);
   return (
     <span
@@ -86,7 +92,7 @@ export function Tip({ title, text, footer, action, onAction, children }) {
     >
       {children}
       {at && (
-        <span class="tip-place" style={{ top: `${at.top}px`, left: `${at.left}px`, width: `${TIP_WIDTH}px` }}>
+        <span class={`tip-place ${action ? 'usable' : ''}`} style={{ ...at, width: `${TIP_WIDTH}px` }}>
           <span class="tip-box" id={id} role="tooltip">
             <strong>{title}</strong>
             {text && <span class="tip-text">{text}</span>}

@@ -21,7 +21,7 @@ const roleTitle = (m) => (m.role === 'user' ? t.historyUser : m.fromHarness ? t.
 
 /**
  * message zählt die Nachrichten durch, role sagt, von wem sie ist.
- * @returns {{kind: string, message: number, role: string, title?: string, text: string, name?: string, href?: string, document?: string, isNew?: boolean}[]}
+ * @returns {{kind: string, message: number, role: string, title?: string, text: string, origin?: string, name?: string, href?: string, document?: string, isNew?: boolean}[]}
  */
 export function buildContext({
   system = '',
@@ -55,16 +55,11 @@ export function buildContext({
   const foreign = (text) => (spotlighting ? mark(text) : text);
 
   const hasSource = hits.length > 0 || !!attachment;
-  const rules = [
-    today && [t.rules.today[0], t.rules.today[1](today)],
-    hasSource && today && !task && t.rules.sources,
-    hasSource && grounding && t.rules.grounding,
-    hasSource && spotlighting && t.rules.spotlighting,
-  ].filter(Boolean);
-  const systemParts = [
-    ...(system.trim() ? [{ kind: 'sys', title: t.kinds.sys, text: system }] : []),
-    ...rules.map(([title, text]) => ({ kind: 'guard', title, text, isNew: true })),
-  ];
+  // Jede Regel hängt nur an ihrem Schalter. So zeigt schon die Vorschau, was er bewirkt.
+  const rules = Object.entries({ today, sources: today && !task, grounding, spotlighting })
+    .filter(([, on]) => on)
+    .map(([id]) => ({ ...t.rules[id], text: id === 'today' ? t.rules.today.text(today) : t.rules[id].text }));
+  const systemParts = [...(system.trim() ? [{ kind: 'sys', title: t.kinds.sys, text: system }] : []), ...rules.map((rule) => ({ kind: 'guard', ...rule }))];
   if (systemParts.length) {
     open('system');
     systemParts.forEach((p, i) => {

@@ -73,7 +73,7 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   await expect(page.locator('.round')).toContainText('Diese 2 Artikel hat die App ganz gelesen: Büroklammer, Vaaler');
   await expect(page.locator('.round')).not.toContainText('Verweise');
   await next(page, 'Weiter zum Kontext');
-  await expect(page.locator('.block', { hasText: 'Regel: Quellen zuerst' })).toBeVisible();
+  await expect(page.locator('.rules')).toBeVisible();
   await page.locator('.context').getByRole('button', { name: 'Suche', exact: true }).click();
   await expect(page.locator('.round')).toContainText('Runde 1');
   await next(page, 'An das Modell schicken');
@@ -138,6 +138,20 @@ test('System-Prompt: Tooltip und Fenster', async ({ page }) => {
   await expect(tip).toContainText('Du bist ein Koch.');
   await page.mouse.move(400, 500);
   await expect(tip).toHaveCount(0);
+});
+
+test('Regeln: ein Block, Herkunft im Tooltip', async ({ page }) => {
+  await openChat(page);
+  const rules = page.locator('.rules li');
+  await expect(rules).toHaveCount(2);
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
+  await expect(rules).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Grounding' }).click();
+  await page.getByRole('switch', { name: 'Spotlighting' }).click();
+  await expect(rules).toHaveCount(2);
+  await expect(page.locator('.legend')).toContainText('Regeln');
+  await rules.getByText('Grounding', { exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Kommt vom Schalter Grounding.');
 });
 
 test('Dokument anhängen und Ordner auswählen', async ({ page }) => {

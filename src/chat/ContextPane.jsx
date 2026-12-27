@@ -352,7 +352,15 @@ function Details({ session, current, parts, isPreview }) {
       </div>
       <div class="details" tabIndex={0} role="region" aria-label={t.wholeContext}>
         {s.view === 'read' ? (
-          parts.filter((p) => p.kind !== 'tmpl').map((p, i) => <Block key={i} {...p} isNew={p.isNew && showNew} />)
+          parts
+            .filter((p) => p.kind !== 'tmpl')
+            .map((p, i, shown) =>
+              p.kind !== 'guard' ? (
+                <Block key={i} {...p} isNew={p.isNew && showNew} />
+              ) : (
+                shown[i - 1]?.kind !== 'guard' && <Rules key={i} rules={shown.filter((r) => r.kind === 'guard')} />
+              ),
+            )
         ) : (
           current?.request ? (
             <pre>{JSON.stringify(current.request, null, 2)}</pre>
@@ -370,6 +378,29 @@ function Details({ session, current, parts, isPreview }) {
     </>
   );
 }
+
+/** Alle Regeln in einem Block. Der Tooltip sagt, woher eine Regel kommt. */
+const Rules = ({ rules }) => (
+  <div class="block" style={color('guard')}>
+    <div class="block-head">
+      <span aria-hidden="true" class="dot" />
+      <strong class="grow">{t.kinds.guard}</strong>
+      <span class="muted">{t.tokens(num(total(rules)))}</span>
+    </div>
+    <ul class="rules">
+      {rules.map((r) => (
+        <li key={r.title}>
+          <Tip title={r.title} text={r.origin}>
+            <strong class="rule-name" tabIndex={0}>
+              {r.title}
+            </strong>
+          </Tip>
+          <span>{r.text}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
 
 function hitInfo(session) {
   const { run } = session.state;

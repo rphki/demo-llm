@@ -27,7 +27,7 @@ export function ChatPane({ session }) {
         </div>
         <div class="line switches">
           <div class="levels" role="group" aria-label={t.wikipedia}>
-            <Tip title={t.wikipedia} text={t.tips.wikipedia} footer={t.tips.wikipediaPrivacy}>
+            <Tip title={t.wikipedia} text={t.tips.wikipedia} footer={t.tips.wikipediaMore}>
               <span>{t.wikipedia}:</span>
             </Tip>
             <div class="segments">

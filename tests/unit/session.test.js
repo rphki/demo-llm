@@ -212,7 +212,7 @@ describe('Session', () => {
     await ask(EXAMPLES[0]);
     await ask(EXAMPLES[2]);
     const rules = session.state.records.map((r) => r.parts.filter((p) => p.kind === 'guard').map((p) => p.title));
-    expect(rules).toEqual([[t.rules.today[0], t.rules.sources[0]], []]);
+    expect(rules).toEqual([[t.rules.today.title, t.rules.sources.title], []]);
   });
   describe('neu generieren', () => {
     const texts = (session) => session.state.messages.map((m) => m.text);
