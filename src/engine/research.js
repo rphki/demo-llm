@@ -3,7 +3,7 @@
 // und die App schreibt den Anfang der Antwort vor. Das Modell muss ihn nur noch ergänzen.
 import { SEARCH_SAMPLING } from '../config.js';
 import { t } from '../i18n/index.js';
-import { buildContext, mark, toMessages, toPrompt } from './context.js';
+import { buildContext, toMessages, toPrompt } from './context.js';
 import { serverRequest } from './server.js';
 import { splitThinking } from './thinking.js';
 
@@ -67,10 +67,10 @@ export async function askForTitle(model, info, { question, previous, today, trie
 }
 
 /** Das Modell sieht Titel und Anfang der gefundenen Artikel und wählt aus, welche die App liest. */
-export async function askForPicks(model, info, { question, previous, today, articles, spotlighting }) {
+export async function askForPicks(model, info, { question, previous, today, articles }) {
   const { system, message, pick } = t.research;
   const list = articles.map((a, i) => `${i + 1}. ${a.title}: ${a.preview}`).join('\n');
-  const text = `${message(question, previous)}\n\n${spotlighting ? mark(list) : list}\n\n${pick.text}`;
+  const text = `${message(question, previous)}\n\n${list}\n\n${pick.text}`;
   const asked = await ask(model, info, 'pick', { system, today, text, start: pick.start, maxTokens: 16 });
   return { ...asked, picks: readPicks(asked.text, articles.length) };
 }
@@ -84,9 +84,9 @@ export async function askForSections(model, info, { question, previous, article,
 }
 
 /** Das Modell prüft einen einzelnen Abschnitt. */
-export async function askIfFits(model, info, { question, previous, section, spotlighting }) {
+export async function askIfFits(model, info, { question, previous, section }) {
   const { fits } = t.research;
-  const text = fits.text({ question, previous, title: section.title, text: spotlighting ? mark(section.text) : section.text });
+  const text = fits.text({ question, previous, title: section.title, text: section.text });
   const asked = await ask(model, info, 'fits', { system: fits.system, text, start: fits.start, maxTokens: 4 });
   return { ...asked, fits: readYes(asked.text) };
 }

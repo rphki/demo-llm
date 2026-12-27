@@ -54,7 +54,7 @@ export const Switch = ({ on, onChange, children, disabled }) => (
 const TIP_WIDTH = 300;
 
 /** Erklärung, die beim Drüberfahren mit der Maus erscheint, bei Bedienung mit der Tastatur beim Fokus. */
-export function Tip({ title, text, footer, action, onAction, children }) {
+export function Tip({ title, text, footer, link, action, onAction, children }) {
   const [at, setAt] = useState(null);
   const box = useRef();
   const timer = useRef();
@@ -88,7 +88,7 @@ export function Tip({ title, text, footer, action, onAction, children }) {
       onMouseEnter={() => (timer.current = setTimeout(show, 200))}
       onMouseLeave={hide}
       onFocusCapture={(e) => e.target.matches(':focus-visible') && show()}
-      onBlurCapture={(e) => !box.current.contains(e.relatedTarget) && hide()}
+      onBlurCapture={(e) => box.current && !box.current.contains(e.relatedTarget) && hide()}
     >
       {children}
       {at && (
@@ -97,6 +97,11 @@ export function Tip({ title, text, footer, action, onAction, children }) {
             <strong>{title}</strong>
             {text && <span class="tip-text">{text}</span>}
             {footer && <span class="muted">{footer}</span>}
+            {link && (
+              <a href={link.href} target="_blank" rel="noopener">
+                {link.name}
+              </a>
+            )}
             {action && (
               <button
                 type="button"

@@ -154,7 +154,7 @@ export function App() {
                 </Switch>
               </Tip>
               {['grounding', 'spotlighting'].map((id) => (
-                <Tip key={id} title={t[id]} text={t.tips[id]} action={t.asAnimation} onAction={() => showHood(id)}>
+                <Tip key={id} title={t[id]} text={t.tips[id]} link={id === 'spotlighting' && { href: 'https://arxiv.org/abs/2403.14720', name: t.tips.spotlightingStudy }} action={t.asAnimation} onAction={() => showHood(id)}>
                   <Switch on={session.state[id]} onChange={(on) => session.change({ [id]: on })} disabled={!!session.state.run}>
                     {t[id]}
                   </Switch>

@@ -113,6 +113,7 @@ test('Grounding: der Harness antwortet selbst', async ({ page }) => {
   await expect(page.locator('.message.assistant')).toContainText('das Modell wurde nicht gefragt');
   await page.getByRole('switch', { name: 'Spotlighting' }).hover();
   await expect(page.getByRole('tooltip')).toContainText('Prompt Injection');
+  await expect(page.getByRole('tooltip').getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/2403.14720');
   await page.getByRole('tooltip').getByRole('button', { name: 'Ablauf als Animation' }).click();
   await expect(page).toHaveURL(/#unter-der-haube\/spotlighting$/);
 });

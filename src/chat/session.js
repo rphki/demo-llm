@@ -277,10 +277,10 @@ export class Session {
   async ask(task, input, live) {
     await this.asking;
     if (!live()) return null;
-    const { run, info, spotlighting } = this.state;
+    const { run, info } = this.state;
     const tried = run.rounds.map((r) => r.query);
     this.patchRun({ modelWorks: true });
-    this.asking = task(this.model, info, { question: run.question, previous: run.previous, today: run.base.today, spotlighting, tried, ...input }).catch(() => null);
+    this.asking = task(this.model, info, { question: run.question, previous: run.previous, today: run.base.today, tried, ...input }).catch(() => null);
     const asked = await this.asking;
     this.asking = null;
     if (!live()) return null;

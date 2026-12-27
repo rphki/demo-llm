@@ -12,10 +12,17 @@ const FORMATS = {
 };
 
 /**
- * Spotlighting: Drei Anführungszeichen zeigen, wo ein fremder Text anfängt und aufhört. Im Text selbst
- * darf die Markierung nicht vorkommen, sonst könnte er sie vorzeitig schließen.
+ * Spotlighting (Datamarking): Vor jedem Wort eines fremden Textes steht ein ^ statt des Leerzeichens. So sieht das
+ * Modell an jeder Stelle, dass der Text nicht von dir kommt. Ein ^ im Text selbst wird zu **, 10^6 also zu 10**6.
  */
-export const mark = (text) => `"""\n${text.trim().replace(/"{3,}/g, '"')}\n"""`;
+export const mark = (text) =>
+  text
+    .trim()
+    .replace(/\^+/g, '**')
+    .replace(/[^\S\n]+/g, ' ')
+    .split('\n')
+    .map((line) => (line.trim() ? `^${line.trim().replaceAll(' ', '^')}` : ''))
+    .join('\n');
 
 const roleTitle = (m) => (m.role === 'user' ? t.historyUser : m.fromHarness ? t.historyHarness : t.historyModel);
 
