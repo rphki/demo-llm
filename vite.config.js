@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import { APP_NAME } from './src/config.js';
 
 export default defineConfig(({ mode }) => ({
-  // Relativ, damit die Seite unter rphki.github.io/demo-llm/ und lokal gleich läuft.
+  // Relativ, damit die Seite unter jeder Adresse gleich läuft, auch in einem Unterordner.
   base: './',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   plugins: [{ name: 'app-name', transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME) }],

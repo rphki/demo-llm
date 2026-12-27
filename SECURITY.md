@@ -5,7 +5,7 @@ are taken seriously, and responsible disclosure is appreciated.
 
 ## Supported versions
 
-Only the current version is supported: the [published app](https://rphki.github.io/demo-llm/) and the
+Only the current version is supported: the [published app](https://demollm.rphki.com/) and the
 `main` branch.
 
 ## Reporting a vulnerability

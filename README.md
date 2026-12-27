@@ -4,7 +4,7 @@ See what a language model really receives and how that becomes an answer. Demo L
 for learning: a small model runs entirely in your browser, and next to the chat you can read every
 character it gets.
 
-**[Open the app](https://rphki.github.io/demo-llm/)**: free, nothing to install, in English and German.
+**[Open the app](https://demollm.rphki.com/)**: free, nothing to install, in English and German.
 
 > **Desktop computers only.** Demo LLM does not run on phones or tablets.
 
@@ -51,7 +51,7 @@ for prompt injection. You learn most from watching it fail.
 Demo LLM works with servers that offer an OpenAI-compatible API. Use Chrome, Edge or Firefox and allow the
 access when the browser asks. Safari blocks servers on your own computer. This also works without WebGPU.
 
-- **Ollama** has to allow the page first: `OLLAMA_ORIGINS="https://rphki.github.io" ollama serve`
+- **Ollama** has to allow the page first: `OLLAMA_ORIGINS="https://demollm.rphki.com" ollama serve`
 - **llama.cpp** allows it by default: `llama-server -m model.gguf --port 8080`
 
 ## Privacy
