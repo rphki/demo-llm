@@ -93,24 +93,15 @@ const Sources = ({ sources }) => (
 
 function Messages({ session }) {
   const { messages, run } = session.state;
+  // Beim neu Generieren entsteht die Antwort mitten im Gespräch.
+  const split = run && !run.done ? run.before.length + 1 : messages.length;
+  const show = (m, i) => <Message key={i} session={session} index={i} message={m} question={messages[i - 1]?.text} />;
   // column-reverse hält die Ansicht beim neuesten Beitrag.
   return (
     <div class="messages" tabIndex={0} role="log" aria-label={t.conversation}>
       <div>
         {!messages.length && <p class="muted">{t.empty}</p>}
-        {messages.map((m, i) => (
-          <div key={i} class={`message ${m.role}`}>
-            {m.record != null && (
-              <button type="button" class="thought" onClick={() => session.set(run ? { tab: 'thinking' } : { viewing: m.record, tab: 'thinking' })}>
-                {t.showThinking(num(m.thinkingTokens))}
-              </button>
-            )}
-            {m.role === 'assistant' ? <Markdown text={m.text} sources={m.sources} /> : m.text}
-            {m.sources?.length > 0 && <Sources sources={m.sources} />}
-            {m.note && <div class="meta">{m.note}</div>}
-            {m.meta && <div class="meta">{m.meta}</div>}
-          </div>
-        ))}
+        {messages.slice(0, split).map((m, i) => show(m, i))}
         {run && !run.done && (
           <div class="message assistant">
             {run.thinkingNow && <p class="thinking-line">{lastSentence(run.thinking)}</p>}
@@ -125,8 +116,61 @@ function Messages({ session }) {
             )}
           </div>
         )}
+        {messages.slice(split).map((m, i) => show(m, i + split))}
       </div>
     </div>
+  );
+}
+
+function Message({ session, index, message: m, question }) {
+  const { run } = session.state;
+  if (m.role === 'user')
+    return (
+      <div class="message-user">
+        <div class="message user">{m.text}</div>
+        <div class="actions">
+          <button type="button" class="action" title={t.regenerateTitle} aria-label={t.regenerate} disabled={!!run} onClick={() => session.regenerate(index)}>
+            <Icon d={ICONS.again} size={18} box={24} width={2} />
+          </button>
+          <Copy session={session} icon={ICONS.copy} label={t.copyQuestion} text={m.text} />
+        </div>
+      </div>
+    );
+  return (
+    <div class="message assistant">
+      {m.thinkingTokens > 0 && (
+        <button type="button" class="thought" onClick={() => session.set(run ? { tab: 'thinking' } : { viewing: session.recordOf(index), tab: 'thinking' })}>
+          {t.showThinking(num(m.thinkingTokens))}
+        </button>
+      )}
+      <Markdown text={m.text} sources={m.sources} />
+      {m.sources?.length > 0 && <Sources sources={m.sources} />}
+      {m.note && <div class="meta">{m.note}</div>}
+      {m.meta && <div class="meta">{m.meta}</div>}
+      <div class="actions">
+        <Copy session={session} icon={ICONS.copy} label={t.copyAnswer} text={m.text} />
+        <Copy session={session} icon={ICONS.talk} label={t.copyBoth} text={t.questionAndAnswer(question, m.text)} />
+      </div>
+    </div>
+  );
+}
+
+/** Kopiert einen Text. Der Haken zeigt kurz, dass es geklappt hat. */
+function Copy({ session, icon, label, text }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = () => navigator.clipboard.writeText(text).then(
+    () => setCopied(true),
+    () => session.set({ error: t.copyFailed }),
+  );
+  return (
+    <button type="button" class={`action ${copied ? 'done' : ''}`} title={copied ? t.copied : label} aria-label={label} onClick={copy}>
+      <Icon d={copied ? ICONS.check : icon} size={18} box={24} width={2} />
+    </button>
   );
 }
 

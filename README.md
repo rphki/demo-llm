@@ -25,6 +25,8 @@ character it gets.
 - **Switches to experiment with.** Turn the history off and the model forgets. Edit the system prompt.
   *Grounding* tells the model to answer only with a source, *Spotlighting* marks foreign text and helps against
   prompt injection.
+- **Try again.** Change a setting and regenerate any answer to compare. Copy buttons take the question, the
+  answer or both.
 - **Thinking.** Let the model think before it answers and read everything it writes while doing so.
 - **Choose the model.** Click the model name to switch between several models in the browser or to use your
   own server, such as Ollama or llama.cpp.

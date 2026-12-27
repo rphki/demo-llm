@@ -80,6 +80,29 @@ test('Agentische Suche: Wikipedia, Tab und Schrittmodus', async ({ page }) => {
   await expect(page.locator('.message.assistant').last()).toContainText('nicht eindeutig geklärt');
 });
 
+test('Neu generieren und kopieren', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await openChat(page);
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
+  await page.getByLabel('Deine Frage').fill('Wo liegen unsere Büroklammern?');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  const answer = page.locator('.message.assistant');
+  await expect(answer).toContainText('obersten Schublade');
+  await addFolder(page, 'de');
+  await page.getByRole('button', { name: 'Neu generieren' }).click();
+  await expect(answer).toContainText('zweiten Fach');
+  await expect(page.locator('.message')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Frage kopieren' }).click();
+  expect(await clipboard()).toBe('Wo liegen unsere Büroklammern?');
+  await page.getByRole('button', { name: 'Antwort kopieren', exact: true }).click();
+  await expect(page.locator('.action.done')).not.toHaveCount(0);
+  const text = await clipboard();
+  expect(text).toContain('zweiten Fach');
+  await page.getByRole('button', { name: 'Frage und Antwort kopieren' }).click();
+  await expect.poll(clipboard).toBe(`Frage:\nWo liegen unsere Büroklammern?\n\nAntwort:\n${text}`);
+});
+
 test('Grounding: der Harness antwortet selbst', async ({ page }) => {
   await openChat(page);
   await addFolder(page, 'de');

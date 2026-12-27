@@ -105,7 +105,7 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .messages > div { margin-bottom: auto; display: flex; flex-direction: column; gap: 14px; }
 .source { color: var(--link); font-weight: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .message { max-width: 90%; padding: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.message.user { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 12px; background: var(--btn); }
+.message.user { padding: 10px 14px; border-radius: 12px; background: var(--btn); }
 
 .markdown { white-space: normal; }
 .markdown > * { margin: 0; }
@@ -125,6 +125,14 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .markdown table { border-collapse: collapse; }
 .markdown th, .markdown td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; overflow-wrap: normal; }
 
+.message-user { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; }
+.message-user .message { max-width: 100%; }
+.actions { display: flex; gap: 2px; margin-top: 4px; }
+.assistant .actions { margin-left: -7px; }
+.action { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--muted); }
+.action:hover:not(:disabled) { background: var(--btn); color: var(--ink); }
+.action:disabled { opacity: .5; }
+.action.done { color: var(--link); }
 .thought { display: block; margin-bottom: 6px; color: var(--link); font-size: 14px; font-weight: 600; }
 .thinking-line { height: 3em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-style: italic; white-space: normal; }
 .meta { margin-top: 6px; font-size: 14px; color: var(--muted); }

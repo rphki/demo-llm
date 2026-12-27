@@ -19,7 +19,7 @@ export function ContextPane({ session, onExplain }) {
   const isPreview = !run && s.viewing === null;
   const current = run?.parts ? run : run ? null : s.viewing !== null ? s.records[s.viewing] : s.preview;
   const parts = current?.parts ?? s.preview.parts;
-  const number = run ? s.records.length + (run.done ? 0 : 1) : s.viewing + 1;
+  const number = (run ? run.slot : s.viewing) + 1;
   const hasSearch = session.hasSearch;
   const willSearch = isPreview && hasSearch;
   const sources = [s.wikipedia !== 'off' && t.sourceNames.wikipedia, s.searchFolder && s.folder && t.sourceNames.folder].filter(Boolean).join(t.sourceNames.and);
@@ -80,14 +80,14 @@ export function ContextPane({ session, onExplain }) {
 function Growth({ session, parts }) {
   const { records, run, viewing, preview } = session.state;
   const willSearch = !run && session.hasSearch;
-  const rows = records.map((r) => r.parts);
+  const rows = (run && !run.done ? session.withRecord({ parts }) : records).map((r) => r.parts);
   // Die nächste Anfrage steht immer dabei, sonst ändern die Balken beim Auswählen ihre Größe.
   if (!run) rows.push(preview.parts);
-  else if (!run.done) rows.push(parts);
-  const shown = rows.slice(-4);
-  const offset = rows.length - shown.length;
   const max = Math.max(...rows.map(total));
-  const selected = viewing ?? rows.length - 1;
+  const selected = run ? run.slot : (viewing ?? rows.length - 1);
+  // Vier passen hin: die neuesten, oder ältere, wenn eine davon gewählt ist.
+  const offset = Math.max(0, Math.min(rows.length - 4, selected));
+  const shown = rows.slice(offset, offset + 4);
   return (
     <div role="group" aria-label={t.growthLabel} class="growth">
       {shown.map((row, i) => {

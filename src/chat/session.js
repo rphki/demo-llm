@@ -84,14 +84,14 @@ export class Session {
   }
 
   /** Zutaten für den Kontext aus den aktuellen Einstellungen. */
-  input(question, hits = []) {
+  input(question, hits = [], messages = this.state.messages) {
     const s = this.state;
     return {
       question,
       hits,
       system: s.system,
       attachment: s.attachment,
-      history: s.history ? s.messages : [],
+      history: s.history ? messages : [],
       grounding: s.grounding,
       spotlighting: s.spotlighting,
       thinking: s.thinking && s.info.thinks,
@@ -147,21 +147,38 @@ export class Session {
   // Im Schrittmodus wartet jeder Übergang auf next().
 
   async send() {
+    const { draft, messages, run } = this.state;
+    const question = draft.trim();
+    if (!question || run) return;
+    this.set({ draft: '' });
+    await this.start({ question, before: messages, after: [], old: null });
+  }
+
+  /** Beantwortet eine Frage neu, mit den Einstellungen von jetzt. Nur ihre Antwort wird ersetzt, was danach kommt, bleibt. */
+  async regenerate(index) {
+    const { messages, run } = this.state;
+    if (run || messages[index]?.role !== 'user') return;
+    await this.start({ question: messages[index].text, before: messages.slice(0, index), after: messages.slice(index + 2), old: messages[index + 1] });
+  }
+
+  /** Die wievielte Anfrage an das Modell zu einer Nachricht gehört. Antworten des Harness haben keine. */
+  recordOf(index) {
+    return this.state.messages.slice(0, index).filter((m) => m.role === 'assistant' && !m.fromHarness).length;
+  }
+
+  async start({ question, before, after, old }) {
     const s = this.state;
-    const question = s.draft.trim();
-    if (!question || s.run) return;
     const turn = (this.turn = {});
-    const before = s.messages;
     const previous = s.history ? before.findLast((m) => m.role === 'user')?.text : '';
     const query = this.hasSearch ? queryFor(question, previous) : '';
     // Die Zutaten werden vor dem Eintragen der Frage gesammelt, sonst stünde sie auch im Verlauf.
-    const base = this.input(question);
+    const base = this.input(question, [], before);
+    const slot = this.recordOf(before.length);
     this.set({
-      draft: '',
       viewing: null,
       tab: this.hasSearch ? 'search' : 'context',
       error: '',
-      messages: [...before, { role: 'user', text: question }],
+      messages: [...before, { role: 'user', text: question }, ...after],
       run: {
         stage: 'search',
         step: s.step,
@@ -174,6 +191,9 @@ export class Session {
         hits: [],
         status: '',
         before,
+        after,
+        old,
+        slot,
         base,
         busy: true,
         parts: null,
@@ -426,10 +446,9 @@ export class Session {
     clearTimeout(this.queryTimer);
     const { run } = this.state;
     if (this.withoutSource) {
-      this.finish([
-        { role: 'user', text: run.question },
-        { role: 'assistant', fromHarness: true, text: t.noSource, meta: t.fromHarness },
-      ]);
+      const messages = this.withAnswer({ role: 'assistant', fromHarness: true, text: t.noSource, meta: t.fromHarness });
+      this.set({ messages, records: this.withRecord(), run: null });
+      this.refreshPreview();
       return;
     }
     this.set({ tab: 'context' });
@@ -483,19 +502,15 @@ export class Session {
     const answer = {
       role: 'assistant',
       text: text || (open ? t.thinkingUnfinished : t.emptyAnswer),
-      record: thinking ? this.state.records.length : null,
       thinkingTokens,
       sources: sourcesOf(run.parts),
       note: this.state.wikipedia !== 'off' && !run.input.hits.length && !run.input.attachment ? t.withoutHits : '',
       meta: t.tokenMeta(num(tokensIn), num(tokensOut)) + cut,
     };
-    const messages = [...run.before, { role: 'user', text: run.question }, answer];
-    const records = [
-      ...this.state.records,
-      { parts: run.parts, request: run.request, dropped: run.dropped, rounds: run.rounds, docs: run.docs, docsQuery: run.docsQuery, thinking, thinkingTokens },
-    ];
+    const { parts, request, dropped, rounds, docs, docsQuery } = run;
+    const records = this.withRecord({ parts, request, dropped, rounds, docs, docsQuery, thinking, thinkingTokens });
     if (run.step) {
-      this.set({ messages, records });
+      this.set({ messages: this.withAnswer(answer), records });
       this.patchRun({
         busy: false,
         done: true,
@@ -506,7 +521,7 @@ export class Session {
         answerTokens: Math.max(0, tokensOut - thinkingTokens),
       });
     } else {
-      this.set({ messages, records, run: null, viewing: records.length - 1 });
+      this.set({ messages: this.withAnswer(answer), records, run: null, viewing: run.slot });
       this.refreshPreview();
     }
   }
@@ -518,7 +533,7 @@ export class Session {
     else if (run.stage === 'search') this.toContext();
     else if (run.stage === 'context') this.toAnswer();
     else {
-      this.set({ run: null, viewing: this.state.records.length - 1 });
+      this.set({ run: null, viewing: run.slot });
       this.refreshPreview();
     }
   }
@@ -531,15 +546,23 @@ export class Session {
     this.fail(new Error(''));
   }
 
-  finish(added) {
-    this.set({ messages: [...this.state.run.before, ...added], run: null });
-    this.refreshPreview();
+  withAnswer(answer) {
+    const { before, after, question } = this.state.run;
+    return [...before, { role: 'user', text: question }, answer, ...after];
   }
 
-  /** Bei einem Fehler steht die Frage wieder im Eingabefeld. */
+  /** Trägt die Anfrage ein. Beim neu Generieren verschwindet dafür die alte. */
+  withRecord(...added) {
+    const { slot, old } = this.state.run;
+    return this.state.records.toSpliced(slot, old && !old.fromHarness ? 1 : 0, ...added);
+  }
+
+  /** Bei einem Fehler steht die Frage wieder im Eingabefeld. Beim neu Generieren bleibt die alte Antwort. */
   fail(error) {
     const { run } = this.state;
-    this.set({ messages: run.before, draft: run.question, run: null, error: error.message });
+    if (run.old) this.set({ messages: this.withAnswer(run.old) });
+    else this.set({ messages: run.before, draft: run.question });
+    this.set({ run: null, error: error.message });
     this.refreshPreview();
   }
 }

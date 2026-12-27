@@ -94,7 +94,7 @@ describe('Session', () => {
     const { session, ask } = start();
     const answer = await ask(EXAMPLES[2], { thinking: true });
     expect(answer.text).not.toContain('think');
-    expect(answer).toMatchObject({ record: 0, thinkingTokens: expect.any(Number) });
+    expect(answer).toMatchObject({ thinkingTokens: expect.any(Number) });
     expect(session.state.tab).toBe('thinking');
     expect(session.state.records[0].thinking).toContain('Die Frage ist kurz.');
     await ask(EXAMPLES[2], { thinking: false });
@@ -213,6 +213,51 @@ describe('Session', () => {
     await ask(EXAMPLES[2]);
     const rules = session.state.records.map((r) => r.parts.filter((p) => p.kind === 'guard').map((p) => p.title));
     expect(rules).toEqual([[t.rules.today[0], t.rules.sources[0]], []]);
+  });
+  describe('neu generieren', () => {
+    const texts = (session) => session.state.messages.map((m) => m.text);
+    it('ersetzt nur die eine Antwort, mit den Einstellungen von jetzt', async () => {
+      const { session, ask } = start();
+      await ask(EXAMPLES[2], { searchFolder: false });
+      const wrong = session.state.messages[1].text;
+      await ask(EXAMPLES[3]);
+      const [, , ...later] = texts(session);
+      session.change({ searchFolder: true, draft: 'angefangen' });
+      await session.regenerate(0);
+      expect(session.state.messages[1].text).toContain('zweiten Fach');
+      expect(session.state.messages[1].text).not.toBe(wrong);
+      expect(texts(session).slice(2)).toEqual(later);
+      expect(session.state).toMatchObject({ viewing: 0, draft: 'angefangen', run: null });
+      expect(session.state.records).toHaveLength(2);
+      const { parts } = session.state.records[0];
+      expect(parts.some((p) => p.kind === 'docs')).toBe(true);
+      expect(parts.some((p) => p.kind === 'hist')).toBe(false);
+    });
+    it('hält die Liste der Anfragen passend, wenn der Harness antwortet', async () => {
+      const { session, ask } = start();
+      await ask(EXAMPLES[3]);
+      await ask(EXAMPLES[2]);
+      const second = session.state.records[1];
+      session.change({ grounding: true });
+      await session.regenerate(0);
+      expect(session.state.messages[1].fromHarness).toBe(true);
+      expect(session.state.records).toEqual([second]);
+      session.change({ grounding: false });
+      await session.regenerate(0);
+      expect(session.state.records).toHaveLength(2);
+      expect(session.state.records[1]).toBe(second);
+      expect(session.recordOf(3)).toBe(1);
+    });
+    it('behält bei einem Fehler die alte Antwort', async () => {
+      const { session, model, ask } = start();
+      await ask(EXAMPLES[2]);
+      const before = texts(session);
+      model.generate.mockRejectedValueOnce(new Error('Gerät verloren'));
+      await session.regenerate(0);
+      expect(texts(session)).toEqual(before);
+      expect(session.state).toMatchObject({ draft: '', run: null, error: 'Gerät verloren' });
+      expect(session.state.records).toHaveLength(1);
+    });
   });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();
