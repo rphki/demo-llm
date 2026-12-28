@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME, REPO_URL, VERSION } from '../config.js';
 import { t } from '../i18n/index.js';
 import { Logo } from './bits.jsx';
@@ -6,7 +6,16 @@ import photo from './raphael-kirchner.webp';
 
 export function About({ onClose }) {
   const dialog = useRef();
+  const [message, setMessage] = useState('');
   useEffect(() => dialog.current.showModal(), []);
+  const recommend = () => {
+    const text = `${t.recommendText}\n${location.origin}${location.pathname}`;
+    // Ohne Zugriff auf die Zwischenablage steht der Text zum Markieren da.
+    navigator.clipboard.writeText(text).then(
+      () => setMessage(t.recommendCopied),
+      () => setMessage(text),
+    );
+  };
   return (
     <dialog ref={dialog} class="about" aria-label={t.aboutApp(APP_NAME)} onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
       <div>
@@ -42,6 +51,18 @@ export function About({ onClose }) {
           <a href={REPO_URL} target="_blank" rel="noopener">
             {REPO_URL.replace('https://', '')}
           </a>
+        </p>
+        <p>
+          <button type="button" onClick={recommend}>
+            {t.recommend(APP_NAME)}
+          </button>{' '}
+          •{' '}
+          <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener">
+            {t.report}
+          </a>
+        </p>
+        <p class="about-message muted" role="status">
+          {message}
         </p>
         <div class="about-foot">
           <div>

@@ -202,11 +202,16 @@ test('Die gewählte Sprache bleibt', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Looking things up (RAG)' })).toBeVisible();
 });
 
-test('Über-Fenster', async ({ page }) => {
+test('Über-Fenster', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('button', { name: 'Über Demo LLM' }).click();
   await expect(page.getByRole('dialog')).toContainText('Raphael Kirchner');
   await expect(page.getByRole('dialog').getByRole('link', { name: 'WebLLM' })).toHaveAttribute('href', 'https://github.com/mlc-ai/web-llm');
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Problem melden' })).toHaveAttribute('href', 'https://github.com/rphki/demo-llm/issues');
+  await page.getByRole('button', { name: 'Demo LLM weiterempfehlen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Text und Link kopiert.' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Anmeldung:\nhttp:\/\/localhost:4173\/$/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 });

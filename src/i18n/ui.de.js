@@ -15,6 +15,11 @@ export default {
   version: 'Version',
   workshops: ['Mit KI-Agenten gebaut. Wie das geht, zeige ich', 'in meinen Workshops:'],
   consulting: 'Beratung für Software- und KI-Projekte:',
+  recommend: (name) => `${name} weiterempfehlen`,
+  recommendText:
+    'Demo LLM zeigt, was ein Sprachmodell wirklich bekommt und wie daraus eine Antwort wird. Kostenlos im Browser am Computer, ohne Installation und Anmeldung:',
+  recommendCopied: 'Text und Link kopiert.',
+  report: 'Problem melden',
 
   // Start
   start: {

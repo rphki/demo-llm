@@ -253,6 +253,8 @@ nav [aria-pressed='true'] { background: var(--cta); color: var(--oncta); }
 .about-head, .about-foot { display: flex; justify-content: space-between; gap: 12px; }
 .about-head .logo { margin: -4px -4px -34px 0; }
 .about-foot { align-items: flex-end; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.about p button { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.about p + .about-message { margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
 .about img { flex: none; border-radius: 50%; }
 
 /* Unter der Haube */

@@ -15,6 +15,11 @@ export default {
   version: 'Version',
   workshops: ['Built with AI agents. I show how', 'in my workshops:'],
   consulting: 'Consulting for software and AI projects:',
+  recommend: (name) => `Recommend ${name}`,
+  recommendText:
+    'Demo LLM shows what a language model really receives and how that becomes an answer. Free in the browser on a computer, nothing to install, no sign-up:',
+  recommendCopied: 'Text and link copied.',
+  report: 'Report a problem',
 
   // Start
   start: {
