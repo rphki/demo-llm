@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME, REPO_URL, VERSION } from '../config.js';
-import { t } from '../i18n/index.js';
+import { lang, t } from '../i18n/index.js';
 import { Logo } from './bits.jsx';
 import photo from './raphael-kirchner.webp';
 
@@ -50,6 +50,15 @@ export function About({ onClose }) {
         <p>
           <a href={REPO_URL} target="_blank" rel="noopener">
             {REPO_URL.replace('https://', '')}
+          </a>
+        </p>
+        <p>
+          <a href={`https://rphki.com/${lang}/impressum.html`} target="_blank" rel="noopener">
+            {t.imprint}
+          </a>{' '}
+          •{' '}
+          <a href={`https://rphki.com/${lang}/privacy-demo-llm.html`} target="_blank" rel="noopener">
+            {t.privacy}
           </a>
         </p>
         <p>

@@ -209,6 +209,7 @@ test('Über-Fenster', async ({ page, context }) => {
   await expect(page.getByRole('dialog')).toContainText('Raphael Kirchner');
   await expect(page.getByRole('dialog').getByRole('link', { name: 'WebLLM' })).toHaveAttribute('href', 'https://github.com/mlc-ai/web-llm');
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Problem melden' })).toHaveAttribute('href', 'https://github.com/rphki/demo-llm/issues');
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', 'https://rphki.com/de/privacy-demo-llm.html');
   await page.getByRole('button', { name: 'Demo LLM weiterempfehlen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Text und Link kopiert.' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Anmeldung:\nhttp:\/\/localhost:4173\/$/);
