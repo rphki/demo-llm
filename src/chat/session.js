@@ -1,7 +1,7 @@
 // Der Harness: nimmt die Frage, sucht, baut den Kontext, fragt das Modell. Ohne Oberfläche, damit er sich testen lässt.
 import { CONTEXT_SIZE, MAX_ANSWER, MAX_THINKING_ANSWER, SAMPLING, SEARCH_ROUNDS, THINKING_SAMPLING } from '../config.js';
 import { buildContext, estimateTokens, fitContext, sourcesOf, toMessages, toPrompt } from '../engine/context.js';
-import { DEFAULT_MODEL } from '../engine/models.js';
+import { DEFAULT_MODEL, isLost, smallerModel } from '../engine/models.js';
 import { askForPicks, askForSections, askForTitle, askIfFits } from '../engine/research.js';
 import { serverRequest } from '../engine/server.js';
 import { splitThinking } from '../engine/thinking.js';
@@ -209,6 +209,22 @@ export class Session {
     this.set({ run: { ...this.state.run, ...patch } });
   }
 
+  /** Runs a task with the model. If the graphics chip gets lost, the model restarts and the task runs again, once per question. */
+  async withModel(task) {
+    const { turn } = this;
+    try {
+      return await task();
+    } catch (e) {
+      if (!isLost(e) || !turn || turn.restarted || this.turn !== turn) throw e;
+      turn.restarted = true;
+      this.patchRun({ restarting: true, answer: '', thinking: '', thinkingNow: false });
+      await this.model.restart();
+      if (this.turn !== turn) throw e;
+      this.patchRun({ restarting: false });
+      return task();
+    }
+  }
+
   // Die Suche. In Wikipedia läuft sie in Runden: einfach genau eine, agentisch bis zu drei.
   // Der Ordner wird immer einfach durchsucht.
 
@@ -280,7 +296,9 @@ export class Session {
     const { run, info } = this.state;
     const tried = run.rounds.map((r) => r.query);
     this.patchRun({ modelWorks: true });
-    this.asking = task(this.model, info, { question: run.question, previous: run.previous, today: run.base.today, tried, ...input }).catch(() => null);
+    this.asking = this.withModel(() => task(this.model, info, { question: run.question, previous: run.previous, today: run.base.today, tried, ...input })).catch(
+      () => null,
+    );
     const asked = await this.asking;
     this.asking = null;
     if (!live()) return null;
@@ -454,7 +472,7 @@ export class Session {
     this.patchRun({ stage: 'context', busy: true });
     let prepared;
     try {
-      prepared = await this.prepare({ ...run.base, hits: run.hits });
+      prepared = await this.withModel(() => this.prepare({ ...run.base, hits: run.hits }));
     } catch (e) {
       if (this.turn === turn) this.fail(e);
       return;
@@ -478,14 +496,16 @@ export class Session {
     };
     let result;
     try {
-      result = await this.model.generate(
-        {
-          prompt: toPrompt(run.parts),
-          params: { ...(thinks ? THINKING_SAMPLING : SAMPLING), max_tokens: maxAnswer(thinks) },
-          request: run.request,
-          input: run.input,
-        },
-        show,
+      result = await this.withModel(() =>
+        this.model.generate(
+          {
+            prompt: toPrompt(run.parts),
+            params: { ...(thinks ? THINKING_SAMPLING : SAMPLING), max_tokens: maxAnswer(thinks) },
+            request: run.request,
+            input: run.input,
+          },
+          show,
+        ),
       );
     } catch (e) {
       if (this.turn === turn) this.fail(e);
@@ -539,7 +559,8 @@ export class Session {
 
   /** Während der Suche bricht das die ganze Anfrage ab, die Frage steht dann wieder im Eingabefeld. */
   stop() {
-    if (this.state.run?.stage !== 'search') return this.model.stop();
+    const { stage, restarting } = this.state.run ?? {};
+    if (stage !== 'search' && !restarting) return this.model.stop();
     this.turn = null;
     this.stopAsking();
     this.fail(new Error(''));
@@ -561,7 +582,7 @@ export class Session {
     const { run } = this.state;
     if (run.old) this.set({ messages: this.withAnswer(run.old) });
     else this.set({ messages: run.before, draft: run.question });
-    this.set({ run: null, error: error.message });
+    this.set({ run: null, error: isLost(error) ? t.errorLost(smallerModel(this.state.info)?.name) : error.message });
     this.refreshPreview();
   }
 }

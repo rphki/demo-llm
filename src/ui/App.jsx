@@ -6,7 +6,7 @@ import { Session } from '../chat/session.js';
 import { checkDevice, isMobile } from '../engine/device.js';
 import { readLinkedFolder } from '../engine/files.js';
 import { createModel } from '../engine/model.js';
-import { downloadedModels, rememberLoaded, saveChoice, savedChoice, webllmId } from '../engine/models.js';
+import { downloadedModels, isLost, rememberLoaded, saveChoice, savedChoice, smallerModel, webllmId } from '../engine/models.js';
 import { createServerModel } from '../engine/server.js';
 import { findArticles, readArticles } from '../engine/wikipedia.js';
 import { Hood } from '../hood/Hood.jsx';
@@ -25,8 +25,10 @@ function readHash() {
   return { hood: Object.values(HOOD).includes(page), tab: Object.hasOwn(t.tabs, tab ?? '') ? tab : 'loop' };
 }
 
-const loadError = (e) =>
-  /quota|storage/i.test(`${e.name} ${e.message}`)
+const loadError = (e, info) =>
+  isLost(e)
+    ? t.errorLost(smallerModel(info)?.name)
+    : /quota|storage/i.test(`${e.name} ${e.message}`)
     ? t.errorSpace
     : /fetch|network/i.test(`${e.name} ${e.message}`)
       ? t.errorNetwork
@@ -77,7 +79,10 @@ export function App() {
     running.current = model;
     try {
       const id = info.source === 'server' ? info.id : webllmId(info, device.f16);
-      await model.load(id);
+      await model.load(id).catch((e) => {
+        if (!isLost(e)) throw e;
+        return model.restart();
+      });
       if (info.source === 'browser') {
         rememberLoaded(id);
         navigator.storage?.persist?.();
@@ -103,7 +108,7 @@ export function App() {
       setSession(next);
       if (import.meta.env.DEV) window.session = next;
     } catch (e) {
-      if (e.name !== 'AbortError') setError(loadError(e));
+      if (e.name !== 'AbortError') setError(loadError(e, info));
       if (!before) return;
       // Zurück zum vorigen Modell. Klappt auch das nicht, geht es auf der Startseite weiter.
       await start(before).then(

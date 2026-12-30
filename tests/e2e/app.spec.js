@@ -295,3 +295,29 @@ test('Ohne Grafikchip geht ein eigener Server', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Ein eigener Server geht trotzdem.');
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Modelle abrufen' })).toBeEnabled();
 });
+
+test('A lost graphics chip restarts the model once, then the app suggests a smaller one', async ({ page }) => {
+  await openChat(page);
+  await page.getByRole('button', { name: 'Aus', exact: true }).click();
+  await page.evaluate(() => (window.losses = 1));
+  await page.getByLabel('Deine Frage').fill('Hallo');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.getByText('Das Modell startet neu')).toBeVisible();
+  await expect(page.locator('.message.assistant')).toContainText('nicht vorbereitet');
+  await page.evaluate(() => (window.losses = 2));
+  await page.getByLabel('Deine Frage').fill('Noch einmal');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.getByRole('alert')).toContainText('zum Beispiel Llama 3.2 1B');
+  await expect(page.getByLabel('Deine Frage')).toHaveValue('Noch einmal');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.locator('.message.assistant')).toHaveCount(2);
+  await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('A graphics chip that gets lost while loading leads to a clear message', async ({ page }) => {
+  await page.addInitScript(() => (window.losses = 2));
+  await openChat(page);
+  await expect(page.getByRole('alert')).toContainText('Grafikchip');
+  await page.getByRole('button', { name: /^Qwen3 1.7B/ }).click();
+  await expect(page.getByLabel('Deine Frage')).toBeVisible();
+});

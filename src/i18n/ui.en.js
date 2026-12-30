@@ -57,6 +57,9 @@ export default {
   hoodFirst: 'Look under the hood first',
   errorSpace: 'Your browser does not have enough storage for the model.',
   errorNetwork: 'The download was interrupted. Check your connection and try again, finished parts are kept.',
+  errorLost: (smaller) =>
+    `The browser lost access to the graphics chip twice, so the model has crashed. Often there is not enough graphics memory. Close other programs and tabs and try again, which loads the model again.${smaller ? ` Or use a smaller one, such as ${smaller}.` : ''}`,
+  restarting: 'The browser lost access to the graphics chip. The model is restarting …',
   errorStart: (message) => `The model could not be started. Message: ${message}`,
 
   // Models

@@ -57,6 +57,9 @@ export default {
   hoodFirst: 'Erst mal unter die Haube schauen',
   errorSpace: 'Der Speicherplatz im Browser reicht nicht für das Modell.',
   errorNetwork: 'Der Download ist abgebrochen. Prüfe die Verbindung und versuch es noch einmal, Geladenes bleibt erhalten.',
+  errorLost: (smaller) =>
+    `Der Browser hat zweimal den Zugriff auf den Grafikchip verloren, das Modell ist abgestürzt. Oft reicht der Grafikspeicher nicht. Schließ andere Programme und Tabs und versuch es noch einmal, dann lädt das Modell neu.${smaller ? ` Oder nimm ein kleineres, zum Beispiel ${smaller}.` : ''}`,
+  restarting: 'Der Browser hat den Zugriff auf den Grafikchip verloren. Das Modell startet neu …',
   errorStart: (message) => `Das Modell ließ sich nicht starten. Meldung: ${message}`,
 
   // Modelle

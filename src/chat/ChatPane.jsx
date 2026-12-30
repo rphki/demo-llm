@@ -127,8 +127,8 @@ function Messages({ session }) {
             {run.stage === 'answer' && <Markdown text={run.answer} sources={sourcesOf(run.parts)} />}
             {run.busy ? (
               <div class="meta waiting">
-                {run.stage === 'answer' || run.modelWorks ? <Sparks on cols={7} rows={3} /> : <Spinner />}
-                {run.thinkingNow ? t.thinkingNow : run.stage === 'answer' ? t.writing : run.stage === 'search' && session.hasSearch ? run.status || t.searching : t.preparing}
+                {!run.restarting && (run.stage === 'answer' || run.modelWorks) ? <Sparks on cols={7} rows={3} /> : <Spinner />}
+                {run.restarting ? t.restarting : run.thinkingNow ? t.thinkingNow : run.stage === 'answer' ? t.writing : run.stage === 'search' && session.hasSearch ? run.status || t.searching : t.preparing}
               </div>
             ) : (
               <div class="meta">{t.continueRight}</div>
@@ -197,7 +197,7 @@ function Question({ session }) {
   const s = session.state;
   const locked = !!s.run;
   const filePicker = useRef();
-  const stoppable = s.run?.busy && (s.run.stage === 'answer' || (s.run.stage === 'search' && s.wikipedia === 'agentic'));
+  const stoppable = s.run?.busy && (s.run.restarting || s.run.stage === 'answer' || (s.run.stage === 'search' && s.wikipedia === 'agentic'));
 
   const attach = async (e) => {
     const [file] = e.currentTarget.files;

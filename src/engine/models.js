@@ -15,6 +15,12 @@ export const MODELS = [
 
 export const DEFAULT_MODEL = MODELS[0];
 
+/** The browser took the graphics chip away. The model is gone and has to be loaded again. */
+export const isLost = (error) => error?.name === 'DeviceLostError';
+
+/** The largest model that needs at most half the graphics memory, if there is one. */
+export const smallerModel = ({ memory }) => MODELS.filter((m) => m.memory <= memory / 2).sort((a, b) => b.memory - a.memory)[0];
+
 /** Name bei WebLLM. Grafikchips ohne 16-Bit-Gleitkomma (shader-f16) brauchen eine eigene Fassung. */
 export const webllmId = (model, f16) => `${model.id}-q4f${f16 ? 16 : 32}_1-MLC`;
 

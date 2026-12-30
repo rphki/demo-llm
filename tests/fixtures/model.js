@@ -129,6 +129,7 @@ export function createTestModel({ delay = 60 } = {}) {
   let stopped = false;
   return {
     load: async () => true,
+    restart: async () => true,
     count: async (texts) =>
       countParts(
         texts.map((text) => ({ text })),

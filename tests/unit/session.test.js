@@ -259,6 +259,50 @@ describe('Session', () => {
       expect(session.state.records).toHaveLength(1);
     });
   });
+  describe('when the graphics chip gets lost', () => {
+    const lost = () => Object.assign(new Error('GPU device lost'), { name: 'DeviceLostError' });
+    it.each(['count', 'generate'])('restarts the model once and answers (%s)', async (task) => {
+      const { session, model } = start();
+      prepare(session, EXAMPLES[0]);
+      await session.send();
+      const restart = vi.spyOn(model, 'restart');
+      vi.spyOn(model, task).mockRejectedValueOnce(lost());
+      prepare(session, EXAMPLES[1]);
+      await session.send();
+      expect(restart).toHaveBeenCalledOnce();
+      expect(session.state).toMatchObject({ error: '', run: null });
+      expect(session.state.messages.at(-1).text).toContain('1890');
+    });
+    it('gives up after the second loss, keeps the question and suggests a smaller model', async () => {
+      const { session, model } = start();
+      const restart = vi.spyOn(model, 'restart');
+      model.generate.mockRejectedValueOnce(lost()).mockRejectedValueOnce(lost());
+      prepare(session, EXAMPLES[0]);
+      await session.send();
+      expect(restart).toHaveBeenCalledOnce();
+      expect(session.state).toMatchObject({ run: null, messages: [], draft: EXAMPLES[0].q, error: t.errorLost('Llama 3.2 1B') });
+      model.generate.mockRejectedValueOnce(lost());
+      await session.send();
+      expect(restart).toHaveBeenCalledTimes(2);
+      expect(session.state).toMatchObject({ error: '', run: null });
+      expect(session.state.messages).toHaveLength(2);
+    });
+    it('can be stopped while the model restarts', async () => {
+      const { session, model } = start();
+      let restarted;
+      model.restart = () => new Promise((resolve) => (restarted = resolve));
+      model.generate.mockRejectedValueOnce(lost());
+      prepare(session, EXAMPLES[0]);
+      const sending = session.send();
+      await vi.waitFor(() => expect(session.state.run?.restarting).toBe(true));
+      session.stop();
+      expect(session.state).toMatchObject({ run: null, error: '', draft: EXAMPLES[0].q });
+      restarted();
+      await sending;
+      expect(model.generate).toHaveBeenCalledOnce();
+      expect(session.state.run).toBeNull();
+    });
+  });
   it('ein neuer Chat verwirft die laufende Anfrage', async () => {
     const { session } = start();
     prepare(session, EXAMPLES[0]);
